@@ -16,7 +16,7 @@ if str(CLI_DIR) not in sys.path:
     sys.path.insert(0, str(CLI_DIR))
 
 import cfd_pack  # noqa: E402
-from scrubber import scrub_text  # noqa: E402
+from scrubber import is_probably_binary, scrub_text  # noqa: E402
 
 
 def _make_synthetic_secrets() -> dict[str, str]:
@@ -455,6 +455,282 @@ class TestScrubberAndPackager(unittest.TestCase):
         self.assertIn("Aider global chat history", out)
         self.assertIn("Aider repo chat history", out)
         self.assertIn(str(repo_with_aider / ".aider.chat.history.md"), out)
+
+    def test_json_escape_boundaries_never_corrupt_jsonl(self) -> None:
+        npm_tok = "npm_" + "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+        rep_tok = "r8_" + "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+        ant_tok = "sk-ant-api03-" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-"
+        high_ent = "q9ZVmK7pL2vX8nR4wT6yB1cF5hJ3dG0sA9eQ2uI"
+
+        records = [
+            {
+                "case": "escape_plus_suffix_not_eaten",
+                "text": (
+                    "line1\npm_aaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+                    "line2\r8_aaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+                    "line3\npm_AbCdEfGhIjKlMnOpQrStUvWxYz012345\n"
+                    "sym\n_Z13mul_mat_q4_K_f32_warp32_vec4_abc12345\n"
+                ),
+            },
+            {
+                "case": "unicode_escape_and_real_tokens",
+                "text": (
+                    f"header\n{npm_tok}\n{rep_tok}\n{high_ent}\n"
+                    f"ellipsis\u2026_attn_ext_vec_k4q8_f32_x9y8z7w6v5\n"
+                    "pua\ue20284739201abcdefABCDEF9876543210xy\n"
+                ),
+            },
+            {
+                "case": "unicode_escaped_angle_brackets",
+                "text": f"<{ant_tok}>",
+            },
+        ]
+        # Force explicit \u003c / \u2026 / \ue202 JSON escapes as seen in real agent traces.
+        raw_lines = [
+            json.dumps(records[0], ensure_ascii=True),
+            json.dumps(records[1], ensure_ascii=True),
+            json.dumps(records[2], ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e"),
+        ]
+        payload = "\n".join(raw_lines) + "\n"
+        res = scrub_text(payload)
+
+        # Every line MUST remain valid JSON (no `\[REDACTED:...]` invalid escapes!)
+        parsed = [json.loads(line) for line in res.text.splitlines() if line.strip()]
+        self.assertEqual(len(parsed), 3)
+        self.assertIn("\npm_aaaaaaaaaaaaaaaaaaaaaaaaaa\n", parsed[0]["text"])
+        self.assertIn("\r8_aaaaaaaaaaaaaaaaaaaaaaaaaa\n", parsed[0]["text"])
+        self.assertIn("line3\n[REDACTED:HIGH_ENTROPY_SECRET]\n", parsed[0]["text"])
+        self.assertIn("_Z13mul_mat_q4_K_f32_warp32_vec4_abc12345", parsed[0]["text"])
+        self.assertNotIn(npm_tok, res.text)
+        self.assertNotIn(rep_tok, res.text)
+        self.assertNotIn(high_ent, res.text)
+        self.assertNotIn(ant_tok, res.text)
+        self.assertIn("[REDACTED:NPM_TOKEN]", parsed[1]["text"])
+        self.assertIn("[REDACTED:REPLICATE_TOKEN]", parsed[1]["text"])
+        self.assertIn("[REDACTED:HIGH_ENTROPY_SECRET]", parsed[1]["text"])
+        self.assertIn("\u2026_attn_ext_vec_k4q8_f32_x9y8z7w6v5", parsed[1]["text"])
+        self.assertEqual(parsed[2]["text"], "<[REDACTED:ANTHROPIC_KEY]>")
+
+    def test_pem_rules_never_swallow_across_json_fields_or_lines(self) -> None:
+        cross_field = json.dumps(
+            {
+                "a": "snippet -----BEGIN RSA PRIVATE KEY-----",
+                "b": "footer -----END RSA PRIVATE KEY-----",
+            }
+        )
+        cross_line = (
+            json.dumps({"line": 1, "msg": "start -----BEGIN EC PRIVATE KEY-----"})
+            + "\n"
+            + json.dumps({"line": 2, "msg": "end -----END EC PRIVATE KEY-----"})
+            + "\n"
+        )
+        same_string = json.dumps(
+            {
+                "key": (
+                    "-----BEGIN RSA PRIVATE KEY-----\n"
+                    f"{self.secrets['pem_body']}\n"
+                    "-----END RSA PRIVATE KEY-----"
+                )
+            }
+        )
+        literal_pem = (
+            "before\n"
+            "-----BEGIN OPENSSH PRIVATE KEY-----\n"
+            f"{self.secrets['pem_body']}\n"
+            "-----END OPENSSH PRIVATE KEY-----\n"
+            "after\n"
+        )
+
+        # Cross-field & cross-line JSONL must stay valid JSON and untouched.
+        res_field = scrub_text(cross_field)
+        self.assertEqual(json.loads(res_field.text), json.loads(cross_field))
+        self.assertEqual(res_field.counts["PRIVATE_KEY"], 0)
+
+        res_line = scrub_text(cross_line)
+        parsed_lines = [json.loads(ln) for ln in res_line.text.splitlines() if ln.strip()]
+        self.assertEqual(len(parsed_lines), 2)
+        self.assertEqual(res_line.counts["PRIVATE_KEY"], 0)
+
+        # Real single-string JSON-escaped PEM & literal PEM are still redacted.
+        res_same = scrub_text(same_string)
+        self.assertEqual(json.loads(res_same.text)["key"], "[REDACTED:PRIVATE_KEY]")
+        self.assertNotIn(self.secrets["pem_body"], res_same.text)
+
+        res_lit = scrub_text(literal_pem)
+        self.assertEqual(res_lit.text, "before\n[REDACTED:PRIVATE_KEY]\nafter\n")
+
+        # Double-escaped JSON-in-JSONL PEM (e.g. `cat service-account.json` captured in a JSONL trace)
+        nested_sa = json.dumps(
+            {
+                "type": "service_account",
+                "private_key": (
+                    "-----BEGIN PRIVATE KEY-----\n"
+                    f"{self.secrets['pem_body']}\n"
+                    "-----END PRIVATE KEY-----\n"
+                ),
+            }
+        )
+        double_escaped_jsonl = json.dumps({"tool_output": nested_sa})
+        res_double = scrub_text(double_escaped_jsonl)
+        self.assertNotIn(self.secrets["pem_body"], res_double.text)
+        outer = json.loads(res_double.text)
+        inner = json.loads(outer["tool_output"])
+        self.assertEqual(inner["private_key"], "[REDACTED:PRIVATE_KEY]\n")
+
+        # Double-escaped cross-field nested JSON must still NOT swallow across fields.
+        nested_cross = json.dumps(
+            {
+                "tool_output": json.dumps(
+                    {
+                        "a": "-----BEGIN RSA PRIVATE KEY-----",
+                        "b": "-----END RSA PRIVATE KEY-----",
+                    }
+                )
+            }
+        )
+        res_nested_cross = scrub_text(nested_cross)
+        self.assertEqual(res_nested_cross.counts["PRIVATE_KEY"], 0)
+        self.assertEqual(
+            json.loads(json.loads(res_nested_cross.text)["tool_output"]),
+            {"a": "-----BEGIN RSA PRIVATE KEY-----", "b": "-----END RSA PRIVATE KEY-----"},
+        )
+
+    def test_home_path_boundaries_preserve_relative_paths_and_urls(self) -> None:
+        raw_doc = (
+            "repo: src/components/home/Hero.astro\n"
+            "url: https://example.com/home/about\n"
+            "cmd: cd /home/alice; ls | cat /home/bob/out\n"
+            "uri: file:///home/alice/x\n"
+            "sentence: Located in /home/alice.\n"
+            "ellipsis_raw: /home/mbench\u2026\n"
+        )
+        json_line = json.dumps(
+            {
+                "text": "line1\n/home/alice/k\nC:\\Users\\charlie\\k\n/home/mbench\u2026",
+            },
+            ensure_ascii=True,
+        )
+        combined = raw_doc + json_line + "\n"
+        res = scrub_text(combined, anonymize_home=True)
+
+        # Relative repo paths & URLs must stay intact!
+        self.assertIn("repo: src/components/home/Hero.astro", res.text)
+        self.assertIn("url: https://example.com/home/about", res.text)
+
+        # Real home paths with shell/URL/punctuation/JSON-escape boundaries are anonymized.
+        self.assertIn("cmd: cd /home/user; ls | cat /home/user/out", res.text)
+        self.assertIn("uri: file:///home/user/x", res.text)
+        self.assertIn("sentence: Located in /home/user.", res.text)
+        self.assertIn("ellipsis_raw: /home/user\u2026", res.text)
+
+        parsed_json = json.loads(res.text.splitlines()[-1])
+        self.assertEqual(
+            parsed_json["text"],
+            "line1\n/home/user/k\nC:\\Users\\user\\k\n/home/user\u2026",
+        )
+        self.assertNotIn("alice", res.text)
+        self.assertNotIn("bob", res.text)
+        self.assertNotIn("charlie", res.text)
+        self.assertNotIn("mbench", res.text)
+
+        # Strictly idempotent on re-run.
+        res_again = scrub_text(res.text, anonymize_home=True)
+        self.assertEqual(res_again.counts["HOME_PATH"], 0)
+        self.assertEqual(res_again.text, res.text)
+
+    def test_cpp_mangled_symbols_extra_tokens_and_idempotent_home(self) -> None:
+        openrouter = "sk-or-v1-" + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
+        op_tok = "ops_eyJ" + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9AbCdEfGh123456"
+        ts_key = "tskey-auth-" + "k123456CNTRL-AbCdEfGhIjKlMnOp12345"
+        sha512 = "a1b2c3d4e5f60718" * 8
+        mangled_1 = "_ZN7cutlass4gemm6kernel19DefaultGemmUniversalI14half_t9RowMajor_1234567890"
+        mangled_2 = "_Z24flash_fwd_splitkv_kernelILi128ELi64ELb1EEvP6Params_9a8b7c6d"
+
+        sample = (
+            f"OR={openrouter}\n"
+            f"OP={op_tok}\n"
+            f"TS={ts_key}\n"
+            f"SHA512={sha512}\n"
+            f"SYM1={mangled_1}\n"
+            f"SYM2={mangled_2}\n"
+            "BENIGN=sk-learn sk-1-p4f2a8b1c ops_fused_attention_backward_pass\n"
+            'PATHS=["/home/alice/k", "/Users/bob/k"]\n'
+        )
+        res = scrub_text(sample, anonymize_home=True)
+        self.assertNotIn(openrouter, res.text)
+        self.assertNotIn(op_tok, res.text)
+        self.assertNotIn(ts_key, res.text)
+        self.assertIn("[REDACTED:OPENROUTER_KEY]", res.text)
+        self.assertIn("[REDACTED:OP_TOKEN]", res.text)
+        self.assertIn("[REDACTED:TAILSCALE_KEY]", res.text)
+
+        # Zero false positives on C++ symbols, SHA-512, benign sk-/ops_ identifiers
+        self.assertIn(sha512, res.text)
+        self.assertIn(mangled_1, res.text)
+        self.assertIn(mangled_2, res.text)
+        self.assertIn("sk-learn sk-1-p4f2a8b1c ops_fused_attention_backward_pass", res.text)
+        self.assertEqual(res.counts["HIGH_ENTROPY_SECRET"], 0)
+        self.assertEqual(res.counts["HOME_PATH"], 2)
+        self.assertIn('PATHS=["/home/user/k", "/Users/user/k"]', res.text)
+
+        # Re-running with anonymize_home=True must be strictly idempotent (0 new HOME_PATH hits).
+        res_again = scrub_text(res.text, anonymize_home=True)
+        self.assertEqual(res_again.counts["HOME_PATH"], 0)
+        self.assertEqual(res_again.text, res.text)
+
+    def test_utf8_boundary_8192_and_post_8192_invalid_bytes(self) -> None:
+        # 3-byte UTF-8 ellipsis straddling byte 8192 (starts at byte 8191)
+        valid_boundary = (b"a" * 8191) + "…ok\n".encode("utf-8")
+        self.assertFalse(is_probably_binary(valid_boundary))
+
+        # Invalid UTF-8 appearing AFTER byte 8192 must be classified as binary, not crash decode()
+        late_invalid = (b"a" * 9000) + b"\xff\xfe\n"
+        self.assertTrue(is_probably_binary(late_invalid))
+
+        staging = self.root / "utf8_staging"
+        staging.mkdir()
+        (staging / "boundary.txt").write_bytes(valid_boundary)
+        (staging / "late_binary.txt").write_bytes(late_invalid)
+
+        out_archive = self.root / "utf8_test.tar.gz"
+        with redirect_stdout(io.StringIO()):
+            rc = cfd_pack.main([str(staging), "-o", str(out_archive)])
+        self.assertEqual(rc, 0)
+        with tarfile.open(out_archive, "r:gz") as tf:
+            names = tf.getnames()
+            self.assertIn("utf8_staging/boundary.txt", names)
+            self.assertNotIn("utf8_staging/late_binary.txt", names)
+
+    def test_archive_manifest_hides_local_paths_and_64mb_default(self) -> None:
+        # Default --max-file-mb aligns with offline sanitizer (64 MiB).
+        parsed_defaults = cfd_pack.build_arg_parser().parse_args([])
+        self.assertEqual(parsed_defaults.max_file_mb, 64.0)
+
+        out_archive = self.root / "privacy-manifest.tar.gz"
+        with redirect_stdout(io.StringIO()):
+            rc = cfd_pack.main([str(self.repo_dir), "-o", str(out_archive)])
+        self.assertEqual(rc, 0)
+
+        with tarfile.open(out_archive, "r:gz") as tf:
+            manifest_raw = tf.extractfile("manifest.json").read().decode("utf-8")
+            manifest = json.loads(manifest_raw)
+
+        # In-archive manifest must never expose local paths or skipped secret filenames.
+        self.assertEqual(manifest["root_labels"], ["triton-kernels"])
+        self.assertNotIn("roots", manifest)
+        self.assertNotIn("skipped_files", manifest)
+        self.assertNotIn("output_path", manifest["summary"])
+        self.assertIn("skipped_counts_by_reason", manifest["summary"])
+        self.assertGreaterEqual(
+            manifest["summary"]["skipped_counts_by_reason"].get("sensitive_secret_file_skipped", 0),
+            2,
+        )
+        for entry in manifest["included_files"]:
+            self.assertNotIn("source_path", entry)
+            self.assertIn("archive_path", entry)
+        self.assertNotIn(str(self.root), manifest_raw)
+        self.assertNotIn("id_ed25519", manifest_raw)
+        self.assertNotIn(".dev.vars", manifest_raw)
 
 
 if __name__ == "__main__":

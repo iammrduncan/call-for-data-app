@@ -179,6 +179,38 @@ class PackReport:
             "skipped_files": [dataclasses.asdict(s) for s in self.skipped_files],
         }
 
+    def to_archive_manifest(self) -> dict[str, Any]:
+        """Privacy-safe manifest embedded inside the uploaded `.tar.gz`.
+
+        Omits local filesystem paths (`source_path`, local `roots`, `output_path`)
+        and skipped filenames (which may reveal local `.env` or private-key names).
+        """
+        skip_counts = dict(sorted(Counter(s.reason for s in self.skipped_files).items()))
+        return {
+            "cli_version": self.cli_version,
+            "created_at": self.created_at,
+            "root_labels": [r.split(" <- ", 1)[0] for r in self.roots],
+            "summary": {
+                "included_file_count": len(self.included_files),
+                "skipped_file_count": len(self.skipped_files),
+                "skipped_counts_by_reason": skip_counts,
+                "total_original_bytes": self.total_original_bytes,
+                "total_redacted_bytes": self.total_redacted_bytes,
+                "total_redactions": self.total_redactions,
+                "redactions_by_rule": self.redactions_by_rule,
+            },
+            "included_files": [
+                {
+                    "archive_path": f.archive_path,
+                    "original_bytes": f.original_bytes,
+                    "redacted_bytes": f.redacted_bytes,
+                    "redactions_by_rule": f.redactions_by_rule,
+                    "redacted_lines_by_rule": f.redacted_lines_by_rule,
+                }
+                for f in self.included_files
+            ],
+        }
+
 
 def _matches_any(name: str, rel_posix: str, patterns: tuple[str, ...] | list[str]) -> bool:
     lower_name = name.lower()
@@ -427,16 +459,30 @@ def run_pack(
                 redactions_by_rule: dict[str, int] = {}
                 redacted_lines: dict[str, list[int]] = {}
             else:
-                text = raw.decode("utf-8")
-                scrubbed = scrub_text(
-                    text,
-                    path=src_path,
-                    anonymize_home=anonymize_home,
-                )
-                payload = scrubbed.text.encode("utf-8")
-                redactions_by_rule = dict(sorted(scrubbed.counts.items()))
-                redacted_lines = summarize_findings(scrubbed.findings)
-                total_counts.update(scrubbed.counts)
+                try:
+                    text = raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    if not include_binaries:
+                        skipped.append(
+                            SkippedEntry(
+                                source_path=str(src_path),
+                                reason="binary_content_skipped",
+                            )
+                        )
+                        continue
+                    payload = raw
+                    redactions_by_rule = {}
+                    redacted_lines = {}
+                else:
+                    scrubbed = scrub_text(
+                        text,
+                        path=src_path,
+                        anonymize_home=anonymize_home,
+                    )
+                    payload = scrubbed.text.encode("utf-8")
+                    redactions_by_rule = dict(sorted(scrubbed.counts.items()))
+                    redacted_lines = summarize_findings(scrubbed.findings)
+                    total_counts.update(scrubbed.counts)
 
             total_original_bytes += len(raw)
             total_redacted_bytes += len(payload)
@@ -470,7 +516,7 @@ def run_pack(
 
         if tar is not None and tmp_output is not None and output_path is not None:
             manifest_bytes = (
-                json.dumps(report.to_dict(), indent=2) + "\n"
+                json.dumps(report.to_archive_manifest(), indent=2) + "\n"
             ).encode("utf-8")
             _add_bytes_to_tar(tar, "manifest.json", manifest_bytes, fixed_mtime)
             tar.close()
@@ -730,8 +776,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-file-mb",
         type=float,
-        default=256.0,
-        help="Skip individual files larger than this size in MiB (default: 256.0).",
+        default=64.0,
+        help="Skip individual files larger than this size in MiB (default: 64.0, matching the offline sanitizer per-file limit).",
     )
     parser.add_argument(
         "--version",

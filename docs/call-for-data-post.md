@@ -50,8 +50,9 @@ Useful CLI flags:
 - `--anonymize-home` — replace `/home/<username>` and `/Users/<username>` with `/home/user` / `/Users/user`
 - `--report-json <path>` — save a structured JSON audit report (no raw secrets)
 - `--max-size-gb <N>` — enforce a compressed archive limit (default: `10.0` GiB)
+- `--max-file-mb <N>` — skip individual files larger than this size (default: `64.0` MiB, matching the offline sanitizer limit)
 
-By default, the CLI automatically skips private key files (`id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `.dev.vars`, `.netrc`, `.npmrc`), binary model weights (`*.safetensors`, `*.gguf`, `*.pt`), and `node_modules` / `.venv` / `.git`, while redacting provider keys (Anthropic, OpenAI, GitHub, AWS, GCP, Hugging Face, Cloudflare, JWTs, bearer headers, credential URLs, `.env` values, and high-entropy tokens) while preserving valid `.jsonl` syntax.
+By default, the CLI automatically skips private key files (`id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `.dev.vars`, `.netrc`, `.npmrc`), binary model weights (`*.safetensors`, `*.gguf`, `*.pt`), and `node_modules` / `.venv` / `.git`, while redacting provider keys (Anthropic, OpenAI, OpenRouter, GitHub, AWS, GCP, Hugging Face, Cloudflare, 1Password, Tailscale, JWTs, bearer headers, credential URLs, `.env` values, and high-entropy tokens) while preserving valid `.jsonl` syntax.
 
 ### Step 3: Upload via the Portal & Save Your Receipt
 

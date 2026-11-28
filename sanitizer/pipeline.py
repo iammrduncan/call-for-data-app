@@ -274,6 +274,24 @@ def sanitize_file_text(
     stage1_counts = dict(sorted(det_res.counts.items()))
     stage1_text = det_res.text
 
+    # Guarantee JSONL structural integrity even in Stage 1 / deterministic-only mode.
+    if was_valid_jsonl and not _is_valid_jsonl(stage1_text):
+        return FileSanitizationResult(
+            archive_path=archive_path,
+            status="quarantined",
+            original_bytes=orig_bytes,
+            sanitized_bytes=0,
+            stage1_redactions=stage1_counts,
+            stage2_decisions={},
+            stage3_redactions={},
+            stage3_invocations=0,
+            stage3_keep_clean_overrides=0,
+            quarantine_stage="stage1_jsonl_validation",
+            quarantine_reason="Stage 1 deterministic redaction corrupted JSONL syntax; quarantined fail-closed.",
+            quarantine_categories=["INVALID_JSONL_AFTER_REDACTION"],
+            sanitized_text=None,
+        )
+
     if config.deterministic_only:
         return FileSanitizationResult(
             archive_path=archive_path,
@@ -684,7 +702,11 @@ def run_sanitization_pipeline(
             skipped_files.append({"path": arcname, "reason": "binary_content_skipped"})
             continue
 
-        text = raw_bytes.decode("utf-8")
+        try:
+            text = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            skipped_files.append({"path": arcname, "reason": "binary_content_skipped"})
+            continue
         res = sanitize_file_text(
             archive_path=arcname,
             text=text,

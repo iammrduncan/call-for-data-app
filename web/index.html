@@ -197,6 +197,7 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
               <li><code>--anonymize-home</code> — replace <code>/home/&lt;user&gt;</code> and <code>/Users/&lt;user&gt;</code> with generic paths.</li>
               <li><code>--report-json &lt;path&gt;</code> — write a structured JSON audit report (no raw secrets).</li>
               <li><code>--max-size-gb &lt;N&gt;</code> — enforce a compressed archive cap (default <code>10.0</code> GiB).</li>
+              <li><code>--max-file-mb &lt;N&gt;</code> — skip individual files larger than this size (default <code>64.0</code> MiB, matching the offline sanitizer limit).</li>
             </ul>
             <p>
               <strong>Automatic exclusions &amp; redactions:</strong> Skips private keys
@@ -204,9 +205,9 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
               <code>.dev.vars</code>, <code>.netrc</code>, <code>.npmrc</code>), binary model
               weights (<code>*.safetensors</code>, <code>*.gguf</code>, <code>*.pt</code>), and
               <code>node_modules</code> / <code>.venv</code> / <code>.git</code>. Redacts Anthropic,
-              OpenAI, GitHub, AWS, GCP, Hugging Face, and Cloudflare keys, JWTs, bearer headers,
-              credential URLs, <code>.env</code> values, and high-entropy tokens while preserving
-              valid <code>.jsonl</code> syntax.
+              OpenAI, OpenRouter, GitHub, AWS, GCP, Hugging Face, Cloudflare, 1Password, and
+              Tailscale keys, JWTs, bearer headers, credential URLs, <code>.env</code> values, and
+              high-entropy tokens while preserving valid <code>.jsonl</code> syntax.
             </p>
           </div>
         </details>

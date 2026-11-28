@@ -185,6 +185,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Parallel chunk worker threads for model calls (default: 4).",
     )
     parser.add_argument(
+        "--max-file-mb",
+        type=int,
+        default=None,
+        help="Maximum uncompressed bytes in MiB allowed per individual file (default: 64 MiB).",
+    )
+    parser.add_argument(
         "--max-uncompressed-mb",
         type=int,
         default=None,
@@ -267,6 +273,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.workers is not None
         else int(cfg_file.get("workers", 4))
     )
+    max_file_mb = (
+        args.max_file_mb
+        if args.max_file_mb is not None
+        else int(cfg_file.get("max_file_mb", 64))
+    )
     max_uncompressed_mb = (
         args.max_uncompressed_mb
         if args.max_uncompressed_mb is not None
@@ -321,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         verify_after_scrub=verify_after_scrub,
         chunk_chars=chunk_chars,
         workers=workers,
+        max_file_bytes=max_file_mb * 1024 * 1024,
         max_uncompressed_bytes=max_uncompressed_mb * 1024 * 1024,
         deterministic_options=DeterministicOptions(),
     )

@@ -13,6 +13,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 SAN_DIR = Path(__file__).resolve().parents[1]
 if str(SAN_DIR) not in sys.path:
@@ -430,6 +431,141 @@ class TestSanitizer(unittest.TestCase):
                         max_uncompressed_bytes=1024,
                     ),
                 )
+
+    def test_stage1_preserves_json_escapes_floats_and_code_patterns(self) -> None:
+        jsonl_records = [
+            {
+                "type": "code_and_escapes",
+                "text": (
+                    "import pytest\n@pytest.fixture\n@triton.jit\n"
+                    "def fn(A, B, attn_weights, values, x, w):\n"
+                    "    a = A@B.float()\n"
+                    "    b = attn_weights@values.contiguous()\n"
+                    "    c = x@w.dtype\n"
+                    "    d = A@B.to(device)\n"
+                    "    # remote: git@github.com:org/kernel-repo.git\n"
+                    "    # layer: lane_qmm@mtp.att.o\n"
+                    "    # diff decorators: +@torch.compile -@app.callback 135-@app.callback 135+@torch.compile\n"
+                    "    # toolkit: cuda 10.2.89.1 and version 10.0.12.3\n"
+                ),
+            },
+            {
+                "type": "real_pii_after_escapes",
+                "text": (
+                    "contact\nalice.smith@privatecorp.io and alice+tag@privatecorp.io\n"
+                    "host\ngpu01.tail1234.ts.net\n"
+                    "tabs\tin=123-45-6789\n"
+                    "tax\ntin=123-45-6789\n"
+                    "Card: 4532-0151-1283-0366.\n"
+                    "SpaceCard: 4532 0151 1283 0366 ok\n"
+                    "lan: 10.24.18.9\n"
+                ),
+            },
+            {
+                "type": "unicode_escaped_pii",
+                "text": "<bob@privatecorp.io> >10.0.0.5",
+            },
+            {
+                "type": "high_precision_floats",
+                "median": 45.4025556364076,
+                "ratio": 0.4532015112830366,
+                "big_float": 4532015112830366.5,
+            },
+        ]
+        raw_lines = [
+            json.dumps(jsonl_records[0]),
+            json.dumps(jsonl_records[1]),
+            json.dumps(jsonl_records[2]).replace("<", "\\u003c").replace(">", "\\u003e"),
+            json.dumps(jsonl_records[3]),
+        ]
+        payload = "\n".join(raw_lines) + "\n"
+        res = run_deterministic_scrub(payload)
+
+        # Every JSONL line must parse cleanly!
+        parsed = [json.loads(line) for line in res.text.splitlines() if line.strip()]
+        self.assertEqual(len(parsed), 4)
+
+        code_text = parsed[0]["text"]
+        self.assertIn("\n@pytest.fixture\n@triton.jit\n", code_text)
+        self.assertIn("A@B.float()", code_text)
+        self.assertIn("attn_weights@values.contiguous()", code_text)
+        self.assertIn("x@w.dtype", code_text)
+        self.assertIn("A@B.to(device)", code_text)
+        self.assertIn("git@github.com:org/kernel-repo.git", code_text)
+        self.assertIn("lane_qmm@mtp.att.o", code_text)
+        self.assertIn("+@torch.compile -@app.callback 135-@app.callback 135+@torch.compile", code_text)
+        self.assertIn("cuda 10.2.89.1", code_text)
+        self.assertIn("version 10.0.12.3", code_text)
+
+        pii_text = parsed[1]["text"]
+        self.assertIn("contact\n[REDACTED:EMAIL] and [REDACTED:EMAIL]\n", pii_text)
+        self.assertIn("host\n[REDACTED:INTERNAL_HOST]\n", pii_text)
+        self.assertIn("tabs\tin=123-45-6789\n", pii_text)
+        self.assertIn("tax\ntin=[REDACTED:GOV_ID]\n", pii_text)
+        self.assertIn("Card: [REDACTED:PAYMENT_CARD].\n", pii_text)
+        self.assertIn("SpaceCard: [REDACTED:PAYMENT_CARD] ok\n", pii_text)
+        self.assertIn("lan: [REDACTED:PRIVATE_IP]\n", pii_text)
+
+        self.assertEqual(parsed[2]["text"], "<[REDACTED:EMAIL]> >[REDACTED:PRIVATE_IP]")
+
+        # Floats with 13+ fractional digits must NEVER be corrupted by Luhn card matching!
+        self.assertAlmostEqual(parsed[3]["median"], 45.4025556364076)
+        self.assertAlmostEqual(parsed[3]["ratio"], 0.4532015112830366)
+        self.assertAlmostEqual(parsed[3]["big_float"], 4532015112830366.5)
+
+    def test_deterministic_only_validates_jsonl_and_handles_utf8_and_max_file_mb(self) -> None:
+        # --max-file-mb flag accepted by sanitizer CLI
+        args = sanitize_cli.build_arg_parser().parse_args(
+            ["--input", "in.tar.gz", "--dry-run", "--max-file-mb", "32"]
+        )
+        self.assertEqual(args.max_file_mb, 32)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            in_tar = root / "edge.tar.gz"
+            boundary_jsonl = (
+                b'{"pad":"' + (b"a" * 8183) + "…ok".encode("utf-8") + b'"}\n'
+            )
+            late_binary = (b"a" * 9000) + b"\xff\xfe\n"
+            _build_tar_gz(
+                in_tar,
+                {
+                    "traces/boundary.jsonl": boundary_jsonl,
+                    "traces/late_binary.txt": late_binary,
+                },
+            )
+
+            report = run_sanitization_pipeline(
+                input_path=in_tar,
+                output_path=None,
+                quarantine_dir=None,
+                dry_run=True,
+                config=PipelineConfig(deterministic_only=True),
+            )
+            clean_paths = {f["archive_path"] for f in report.clean_files}
+            self.assertIn("traces/boundary.jsonl", clean_paths)
+            skip_reasons = {s["path"]: s["reason"] for s in report.skipped_files}
+            self.assertEqual(skip_reasons.get("traces/late_binary.txt"), "binary_content_skipped")
+
+            # Fail-closed JSONL validation must ALSO run in deterministic_only=True mode.
+            import pipeline as pipeline_mod
+            from deterministic import ScrubResult
+            from collections import Counter
+
+            broken_res = ScrubResult(
+                text='{"corrupted": \\[REDACTED:BAD]}\n',
+                counts=Counter({"BAD": 1}),
+                findings=[],
+            )
+            with mock.patch.object(pipeline_mod, "run_deterministic_scrub", return_value=broken_res):
+                q_res = pipeline_mod.sanitize_file_text(
+                    archive_path="traces/session.jsonl",
+                    text='{"ok": true}\n',
+                    config=PipelineConfig(deterministic_only=True),
+                )
+            self.assertEqual(q_res.status, "quarantined")
+            self.assertEqual(q_res.quarantine_stage, "stage1_jsonl_validation")
+            self.assertIn("INVALID_JSONL_AFTER_REDACTION", q_res.quarantine_categories)
 
 
 if __name__ == "__main__":
