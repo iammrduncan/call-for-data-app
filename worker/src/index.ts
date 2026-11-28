@@ -914,7 +914,12 @@ export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env
               let completedObj: R2Object;
               try {
                 completedObj = await mp.complete(validatedParts.value);
-              } catch {
+              } catch (err) {
+                console.error('R2 multipart complete failed', {
+                  submissionId: submission.id,
+                  totalParts: submission.total_parts,
+                  error: err instanceof Error ? err.message : String(err),
+                });
                 return jsonResponse(request, config, 400, {
                   error:
                     'Failed to complete multipart upload in R2. Verify all parts uploaded cleanly and retry.',

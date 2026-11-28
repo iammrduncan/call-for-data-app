@@ -48,8 +48,16 @@ export function xhrPutBlob(params: {
       params.signal?.removeEventListener('abort', onAbort);
       if (xhr.status >= 200 && xhr.status < 300) {
         params.onProgress(params.blob.size);
-        const etag = xhr.getResponseHeader('ETag') || xhr.getResponseHeader('etag');
-        resolve({ etag });
+        const rawEtag =
+          xhr.getResponseHeader('ETag') || xhr.getResponseHeader('etag');
+        let etag = rawEtag ? rawEtag.trim() : '';
+        if (etag.startsWith('W/') || etag.startsWith('w/')) {
+          etag = etag.slice(2).trim();
+        }
+        if (etag.length >= 2 && etag.startsWith('"') && etag.endsWith('"')) {
+          etag = etag.slice(1, -1).trim();
+        }
+        resolve({ etag: etag || null });
       } else {
         reject(
           new UploadHttpError(

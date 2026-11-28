@@ -576,6 +576,87 @@ describe('Call for Data Worker API', () => {
       expect(h.bucket.objects.get(created.r2Key)?.size).toBe(declaredSize);
     });
 
+    it('normalizes quoted, weak, and unquoted part ETags and rejects empty-quote ETags', async () => {
+      const partSize = 50 * 1024 * 1024;
+      const declaredSize = partSize + 1024;
+
+      const createRes = await h.request('/api/submissions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          validSubmissionPayload({
+            filename: 'etag-norm.tar.gz',
+            sizeBytes: declaredSize,
+          }),
+        ),
+      });
+      expect(createRes.status).toBe(201);
+      const created = (await createRes.json()) as {
+        submissionId: string;
+        uploadToken: string;
+        r2Key: string;
+      };
+
+      const partsRes = await h.request(
+        `/api/submissions/${created.submissionId}/parts`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${created.uploadToken}`,
+          },
+          body: JSON.stringify({ partNumbers: [1, 2] }),
+        },
+      );
+      const partsData = (await partsRes.json()) as {
+        parts: Array<{ partNumber: number; url: string }>;
+      };
+      const uploadId = new URL(partsData.parts[0]!.url).searchParams.get('uploadId')!;
+
+      // Real R2 stores raw unquoted MD5 hex strings internally.
+      h.bucket.recordUploadedPart(uploadId, 1, partSize, '5f363e0e58a95f06cbe9bbc662c5dfb6');
+      h.bucket.recordUploadedPart(uploadId, 2, 1024, '0f343b0931126a20f133d67c2b018a3b');
+
+      // Empty double-quotes must be rejected as missing ETag (400).
+      const emptyQuotesRes = await h.request(
+        `/api/submissions/${created.submissionId}/complete`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${created.uploadToken}`,
+          },
+          body: JSON.stringify({
+            parts: [
+              { partNumber: 1, etag: '""' },
+              { partNumber: 2, etag: '0f343b0931126a20f133d67c2b018a3b' },
+            ],
+          }),
+        },
+      );
+      expect(emptyQuotesRes.status).toBe(400);
+
+      // Quoted HTTP ETag + weak-prefixed ETag both normalize cleanly and complete in R2.
+      const okRes = await h.request(
+        `/api/submissions/${created.submissionId}/complete`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${created.uploadToken}`,
+          },
+          body: JSON.stringify({
+            parts: [
+              { partNumber: 1, etag: '"5f363e0e58a95f06cbe9bbc662c5dfb6"' },
+              { partNumber: 2, etag: 'W/"0f343b0931126a20f133d67c2b018a3b"' },
+            ],
+          }),
+        },
+      );
+      expect(okRes.status).toBe(200);
+      expect(h.bucket.objects.get(created.r2Key)?.size).toBe(declaredSize);
+    });
+
     it('aborts a multipart upload, cleans R2 state, and revokes the upload token', async () => {
       const createRes = await h.request('/api/submissions', {
         method: 'POST',

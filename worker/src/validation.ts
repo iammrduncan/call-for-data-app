@@ -349,6 +349,25 @@ export function validatePartNumbersRequest(
   return { ok: true, value: validated };
 }
 
+/**
+ * Normalize a multipart part ETag for Cloudflare Workers' native R2 binding.
+ *
+ * S3-compatible presigned `UploadPart` responses return HTTP `ETag` headers
+ * wrapped in double quotes (e.g. `"5f363e0e..."`), whereas Workers'
+ * `R2MultipartUpload.complete()` matches against the raw unquoted hex string
+ * and rejects quoted values with error 10025 (InvalidPart).
+ */
+export function normalizePartEtag(raw: string): string {
+  let cleaned = raw.trim();
+  if (cleaned.startsWith('W/') || cleaned.startsWith('w/')) {
+    cleaned = cleaned.slice(2).trim();
+  }
+  if (cleaned.length >= 2 && cleaned.startsWith('"') && cleaned.endsWith('"')) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned;
+}
+
 export function validateCompletedParts(
   parts: unknown,
   totalParts: number,
@@ -368,7 +387,7 @@ export function validateCompletedParts(
     }
     const rec = item as Record<string, unknown>;
     const partNumber = rec.partNumber;
-    const etag = typeof rec.etag === 'string' ? rec.etag.trim() : '';
+    const etag = typeof rec.etag === 'string' ? normalizePartEtag(rec.etag) : '';
     if (
       typeof partNumber !== 'number' ||
       !Number.isInteger(partNumber) ||

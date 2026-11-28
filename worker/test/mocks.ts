@@ -156,7 +156,14 @@ export class MockR2Bucket {
     if (!mp || mp.aborted || mp.completed) {
       throw new Error(`Multipart upload ${uploadId} is not active`);
     }
-    mp.parts.set(partNumber, { etag, size });
+    // Mirror real Cloudflare R2: S3 presigned UploadPart returns HTTP `ETag: "<hex>"`,
+    // while R2's internal part ledger stores the unquoted hex string and Workers'
+    // `R2MultipartUpload.complete()` strictly compares against the unquoted value (10025).
+    const unquoted =
+      etag.length >= 2 && etag.startsWith('"') && etag.endsWith('"')
+        ? etag.slice(1, -1)
+        : etag;
+    mp.parts.set(partNumber, { etag: unquoted, size });
   }
 
   async head(key: string): Promise<R2Object | null> {
@@ -263,7 +270,7 @@ export class MockR2Bucket {
         }
         const size =
           typeof value === 'string' ? value.length : value.byteLength;
-        const etag = `"etag-part-${partNumber}"`;
+        const etag = `etag-part-${partNumber}`;
         mp.parts.set(partNumber, { etag, size });
         return { partNumber, etag };
       },
@@ -280,7 +287,7 @@ export class MockR2Bucket {
           const recorded = mp.parts.get(p.partNumber);
           if (!recorded || recorded.etag !== p.etag) {
             throw new Error(
-              `Part ${p.partNumber} missing or ETag mismatch in R2`,
+              'completeMultipartUpload: One or more of the specified parts could not be found. (10025)',
             );
           }
           totalSize += recorded.size;
