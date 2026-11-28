@@ -110,7 +110,8 @@ cd call-for-data-app
 python3 cli/cfd_pack.py --dry-run
 
 # Bundle ~/.claude/projects (+ optional repos via --include)
-python3 cli/cfd_pack.py --include ~/work/my-kernels --anonymize-home --output traces.tar.gz</code></pre>
+python3 cli/cfd_pack.py --include ~/work/my-kernels \
+  --anonymize-home --output traces.tar.gz</code></pre>
         </div>
 
         <p class="note">
@@ -129,15 +130,15 @@ python3 cli/cfd_pack.py --include ~/work/my-kernels --anonymize-home --output tr
       <main class="step" id="upload-section">
         <div class="step-head">
           <span class="step-num">2</span>
-          <div class="step-head-row">
-            <div>
+          <div class="step-body">
+            <div class="step-title-row">
               <h2>Upload your archive</h2>
-              <p class="step-desc">
-                Uploads go straight from your browser to a private Cloudflare R2 bucket via
-                short-lived presigned links. Large files upload automatically in chunks.
-              </p>
+              <span id="limit-pill" class="meta-tag">Max 10 GiB</span>
             </div>
-            <span id="limit-pill" class="meta-tag">Max 10 GiB</span>
+            <p class="step-desc">
+              Uploads go straight from your browser to a private Cloudflare R2 bucket via
+              short-lived presigned links. Large files upload automatically in chunks.
+            </p>
           </div>
         </div>
 
