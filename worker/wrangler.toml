@@ -15,7 +15,7 @@ run_worker_first = true
 [vars]
 ENVIRONMENT = "production"
 R2_BUCKET_NAME = "call-for-data-raw"
-TURNSTILE_SITE_KEY = "REPLACE_WITH_TURNSTILE_SITE_KEY"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGWnnoh4YHf4pC-A"
 TURNSTILE_EXPECTED_HOSTNAME = "callfordata.iammrduncan.com"
 CONTACT_EMAIL = "shannon@iammrduncan.com"
 MAX_UPLOAD_BYTES = "10737418240"
@@ -29,7 +29,7 @@ ALLOWED_ORIGIN = ""
 [[d1_databases]]
 binding = "DB"
 database_name = "call-for-data-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "15d1f18e-1395-4d4e-a786-46a845cbeed9"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
