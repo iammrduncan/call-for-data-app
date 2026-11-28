@@ -10,41 +10,39 @@ We're building a curated post-training dataset to turn **Inkling 2 Mini** into a
 
 Real agentic coding trajectories are vastly more valuable than static code dumps. Specifically:
 
-- **Claude Code traces & sessions** (`~/.claude/projects` JSONL trajectories—including tool calls, compiler/profiler errors, retries, and final fixes)
-- **Other coding-agent session logs** you're willing to share
+- **Coding-agent traces & sessions from ANY agent** (Claude Code, Codex CLI, OpenCode, Cursor, Aider, Gemini CLI, or custom harnesses—including tool calls, compiler/profiler errors, retries, and final fixes)
 - **Kernel & inference repositories** (CUDA, Triton, CUTLASS, CuTe, FlashAttention variants, FP8/INT4 quantization kernels, vLLM / SGLang / llama.cpp / custom inference engines, benchmarking harnesses, and profiling scripts)
 
 Small, focused contributions and multi-GB archives (up to **10 GiB per upload**) are both welcome.
 
 ---
 
-## How to Contribute (2 Simple Steps)
+## How to Contribute (3 Simple Steps)
 
-### Step 1: Scrub Secrets & Package Locally First
+### Step 1: Collect Only the Sessions You Want to Share into One Folder
 
-**Please scrub secrets before uploading.** Claude Code traces routinely capture API keys, bearer tokens, `.env` files, and private credentials inside tool outputs.
+Don't dump your entire session history—create a staging folder like `./inkling-export/` and copy in only the kernel/inference traces and repos you want to donate (or paste the ready-made agent prompt from **`https://callfordata.iammrduncan.com`** into your coding agent so it asks you which sessions to include and builds `./inkling-export/` for you).
 
-We built a **zero-dependency Python 3 CLI** (`cli/cfd_pack.py`) so you can inspect and redact everything locally on your own machine before a single byte leaves it (your original files are never modified):
+### Step 2: Scrub Secrets & Package That Folder Locally
+
+**Please scrub secrets before uploading.** Coding-agent traces routinely capture API keys, bearer tokens, `.env` files, and private credentials inside tool outputs.
+
+We built a **zero-dependency Python 3 CLI** (`cli/cfd_pack.py`) that only scans the exact folder(s) you pass it (never your home directory automatically) and never modifies your original files:
 
 ```bash
 git clone https://github.com/iammrduncan/call-for-data-app.git
-cd call-for-data-app
 
 # 1. Dry-run first: inspect what files are found and which secret categories get redacted
 #    (prints line numbers only—never prints raw secret values, writes no archive)
-python3 cli/cfd_pack.py --dry-run
+python3 call-for-data-app/cli/cfd_pack.py ./inkling-export --dry-run
 
-# 2. Build a clean, redacted .tar.gz archive
-#    Automatically scans ~/.claude/projects; add extra repos/folders with --include
-python3 cli/cfd_pack.py \
-  --include ~/work/my-triton-kernels \
-  --anonymize-home \
-  --output inkling-submission.tar.gz
+# 2. Build a clean, redacted .tar.gz archive from your staging folder
+python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
+  --anonymize-home -o inkling-submission.tar.gz
 ```
 
 Useful CLI flags:
-- `--claude-dir <path>` — override the default `~/.claude/projects` path
-- `--no-default-claude` — skip `~/.claude/projects` and package only `--include` paths
+- `--list-agent-dirs` — read-only list of detected local coding-agent trace paths (Claude Code, Codex, OpenCode, Gemini CLI, etc.)
 - `--exclude <glob>` — skip extra files or directories (repeatable)
 - `--exclude-env` — drop `.env` / `.env.*` files completely instead of redacting their values in place
 - `--anonymize-home` — replace `/home/<username>` and `/Users/<username>` with `/home/user` / `/Users/user`
@@ -53,7 +51,7 @@ Useful CLI flags:
 
 By default, the CLI automatically skips private key files (`id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `.dev.vars`, `.netrc`, `.npmrc`), binary model weights (`*.safetensors`, `*.gguf`, `*.pt`), and `node_modules` / `.venv` / `.git`, while redacting provider keys (Anthropic, OpenAI, GitHub, AWS, GCP, Hugging Face, Cloudflare, JWTs, bearer headers, credential URLs, `.env` values, and high-entropy tokens) while preserving valid `.jsonl` syntax.
 
-### Step 2: Upload via the Portal & Save Your Receipt
+### Step 3: Upload via the Portal & Save Your Receipt
 
 1. Open the upload portal: **`https://callfordata.iammrduncan.com`**
 2. Complete the short pre-upload secrets hygiene checklist, enter your handle & email, read and check the consent box, and pass Cloudflare Turnstile.

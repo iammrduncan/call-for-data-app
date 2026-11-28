@@ -74,6 +74,8 @@ const receiptDeletionEl = el<HTMLParagraphElement>('receipt-deletion-instruction
 const copyIdBtnEl = el<HTMLButtonElement>('copy-id-btn');
 const copyCliBtnEl = document.getElementById('copy-cli-btn') as HTMLButtonElement | null;
 const cliCommandsEl = document.getElementById('cli-commands');
+const copyAgentPromptBtnEl = document.getElementById('copy-agent-prompt-btn') as HTMLButtonElement | null;
+const agentPromptEl = document.getElementById('agent-prompt');
 const downloadReceiptBtnEl = el<HTMLButtonElement>('download-receipt-btn');
 const newUploadBtnEl = el<HTMLButtonElement>('new-upload-btn');
 
@@ -322,6 +324,20 @@ abortBtnEl.addEventListener('click', () => {
   abortBtnEl.disabled = true;
   progressStatusEl.textContent = 'Cancelling and aborting upload…';
   activeAbortController?.abort();
+});
+
+copyAgentPromptBtnEl?.addEventListener('click', async () => {
+  const text = agentPromptEl?.textContent?.trim();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    copyAgentPromptBtnEl.textContent = 'Copied';
+    setTimeout(() => {
+      copyAgentPromptBtnEl.textContent = 'Copy prompt';
+    }, 1800);
+  } catch {
+    copyAgentPromptBtnEl.textContent = 'Copy failed';
+  }
 });
 
 copyCliBtnEl?.addEventListener('click', async () => {

@@ -6,7 +6,7 @@
     <title>Call for Data — Inkling 2 Mini</title>
     <meta
       name="description"
-      content="Donate scrubbed Claude Code traces and kernel/inference repos to post-train Inkling 2 Mini. Write-only private R2 uploads up to 10 GiB with Submission ID receipts."
+      content="Donate scrubbed coding-agent traces and kernel/inference repos to post-train Inkling 2 Mini. Write-only private R2 uploads up to 10 GiB with Submission ID receipts."
     />
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://callfordata.iammrduncan.com/" />
@@ -22,7 +22,7 @@
     />
     <meta
       property="og:description"
-      content="Donate scrubbed Claude Code traces &amp; kernel/inference repos. Local secret scrubber, private write-only Cloudflare R2 uploads up to 10 GiB, and an open 3-stage sanitizer."
+      content="Donate scrubbed coding-agent traces &amp; kernel/inference repos. Pick only the folder you want to share, scrub locally, and upload to write-only private Cloudflare R2."
     />
     <meta property="og:image" content="https://callfordata.iammrduncan.com/og.png" />
     <meta property="og:image:secure_url" content="https://callfordata.iammrduncan.com/og.png" />
@@ -42,7 +42,7 @@
     />
     <meta
       name="twitter:description"
-      content="Donate scrubbed Claude Code traces &amp; kernel/inference repos. Private write-only Cloudflare R2 uploads up to 10 GiB + transparent 3-stage sanitizer."
+      content="Donate scrubbed coding-agent traces &amp; kernel/inference repos. Local folder scrubber, write-only private R2 (10 GiB), and an open 3-stage sanitizer."
     />
     <meta name="twitter:image" content="https://callfordata.iammrduncan.com/og.png" />
     <meta
@@ -56,6 +56,7 @@
       <header class="topbar">
         <span class="site-name">callfordata.iammrduncan.com</span>
         <nav class="nav" aria-label="Links">
+          <a href="#prepare">Prepare</a>
           <a href="#scrub">Scrub</a>
           <a href="#upload-section">Upload</a>
           <a href="#privacy">Privacy</a>
@@ -72,28 +73,57 @@
       <section class="intro">
         <h1>Call for Data: Inkling 2 Mini</h1>
         <p class="lead">
-          We're collecting Claude Code traces, coding-agent sessions, and GPU kernel or inference
-          repositories from the local AI community to post-train <strong>Inkling 2 Mini</strong>
-          into a stronger kernel and inference engineering agent.
+          We're collecting coding-agent session traces and GPU kernel or inference repositories from
+          the local AI community to post-train <strong>Inkling 2 Mini</strong> into a stronger
+          kernel and inference engineering agent.
         </p>
         <p class="lead-sub">
-          Looking especially for real debugging trajectories: CUDA, Triton, CUTLASS, HIP, C++/Rust
-          kernels, profiling loops, and vLLM / SGLang / llama.cpp work.
+          Traces from <strong>any</strong> coding agent are welcome—Claude Code, Codex, OpenCode,
+          Cursor, Aider, Gemini CLI, or custom harnesses—especially CUDA, Triton, CUTLASS, HIP,
+          C++/Rust kernels, profiling loops, and vLLM / SGLang / llama.cpp debugging sessions.
         </p>
       </section>
 
       <hr class="divider" />
 
-      <section class="step" id="scrub" aria-labelledby="step1-title">
+      <section class="step" id="prepare" aria-labelledby="step1-title">
         <div class="step-head">
           <span class="step-num">1</span>
-          <div>
-            <h2 id="step1-title">Scrub secrets &amp; pack locally</h2>
+          <div class="step-body">
+            <h2 id="step1-title">Put the sessions you want to share into one folder</h2>
             <p class="step-desc">
-              Traces often contain API keys, tokens, and <code>.env</code> secrets. Run our
-              zero-dependency Python script first—it never edits your original files, prints a
-              line-number summary without raw secrets, skips SSH/PEM keys and weights, and writes a
-              clean <code>.tar.gz</code>.
+              Don't upload your entire session history. Create a staging folder (for example
+              <code>./inkling-export</code>) and copy in <strong>only</strong> the traces and repos
+              you want to donate.
+            </p>
+          </div>
+        </div>
+
+        <div class="code-box">
+          <div class="code-bar">
+            <span class="mono">Or paste this prompt into your coding agent to build the folder for you</span>
+            <button type="button" id="copy-agent-prompt-btn" class="btn-text">Copy prompt</button>
+          </div>
+          <pre class="prompt-pre"><code id="agent-prompt">Help me prepare a folder `./inkling-export/` to donate to the Inkling 2 Mini Call for Data (kernel &amp; inference coding agent post-training).
+
+1. Check where my coding agent(s) store session traces (Claude Code, Codex, OpenCode, Aider, Cursor, etc.) and list only projects/sessions related to GPU kernels, inference engines, compilers, or systems optimization.
+2. Ask me to confirm which sessions and repos to include—never copy employer/confidential work or unrelated projects.
+3. Copy the confirmed session logs into `./inkling-export/sessions/` and repos into `./inkling-export/repos/` (never modify originals).
+4. Clone https://github.com/iammrduncan/call-for-data-app if needed, run `python3 call-for-data-app/cli/cfd_pack.py ./inkling-export --dry-run` so I can inspect the file list and redactions, then build `inkling-submission.tar.gz` once I approve.</code></pre>
+        </div>
+      </section>
+
+      <hr class="divider" />
+
+      <section class="step" id="scrub" aria-labelledby="step2-title">
+        <div class="step-head">
+          <span class="step-num">2</span>
+          <div class="step-body">
+            <h2 id="step2-title">Scrub secrets &amp; pack that folder locally</h2>
+            <p class="step-desc">
+              Our zero-dependency Python CLI only scans the exact folder(s) you pass in—never your
+              whole home directory. It redacts API keys, tokens, private keys, and
+              <code>.env</code> secrets without modifying your original files.
             </p>
           </div>
         </div>
@@ -104,19 +134,19 @@
             <button type="button" id="copy-cli-btn" class="btn-text">Copy</button>
           </div>
           <pre><code id="cli-commands">git clone https://github.com/iammrduncan/call-for-data-app.git
-cd call-for-data-app
 
-# Inspect what gets included and redacted (writes nothing)
-python3 cli/cfd_pack.py --dry-run
+# 1. Dry-run your staging folder first (writes nothing, prints redaction summary)
+python3 call-for-data-app/cli/cfd_pack.py ./inkling-export --dry-run
 
-# Bundle ~/.claude/projects (+ optional repos via --include)
-python3 cli/cfd_pack.py --include ~/work/my-kernels \
-  --anonymize-home --output traces.tar.gz</code></pre>
+# 2. Build the scrubbed archive ready to upload
+python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
+  --anonymize-home -o inkling-submission.tar.gz</code></pre>
         </div>
 
         <p class="note">
-          Use <code>--no-default-claude</code> to pack only <code>--include</code> paths, or
-          <code>--exclude-env</code> to omit <code>.env*</code> files completely.
+          Pass multiple folders if you like, add <code>--exclude-env</code> to drop
+          <code>.env*</code> files entirely, or run <code>--list-agent-dirs</code> to see where
+          local coding agents store logs.
         </p>
       </section>
 
@@ -129,10 +159,10 @@ python3 cli/cfd_pack.py --include ~/work/my-kernels \
 
       <main class="step" id="upload-section">
         <div class="step-head">
-          <span class="step-num">2</span>
+          <span class="step-num">3</span>
           <div class="step-body">
             <div class="step-title-row">
-              <h2>Upload your archive</h2>
+              <h2>Upload your scrubbed archive</h2>
               <span id="limit-pill" class="meta-tag">Max 10 GiB</span>
             </div>
             <p class="step-desc">
@@ -197,7 +227,7 @@ python3 cli/cfd_pack.py --include ~/work/my-kernels \
               name="notes"
               rows="2"
               maxlength="2000"
-              placeholder="Briefly describe what's inside (e.g., Triton kernels, CUDA debugging traces)"
+              placeholder="Which agent(s) & topics? (e.g., Codex + Claude Code Triton kernels, vLLM profiling)"
             ></textarea>
           </div>
 
@@ -258,7 +288,7 @@ python3 cli/cfd_pack.py --include ~/work/my-kernels \
 
       <section id="progress-section" class="step hidden" aria-live="polite">
         <div class="step-head">
-          <span class="step-num">2</span>
+          <span class="step-num">3</span>
           <div class="step-head-row">
             <h2>Uploading to R2…</h2>
             <span id="progress-submission-id" class="mono meta-tag"></span>

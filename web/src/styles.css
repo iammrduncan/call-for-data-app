@@ -249,6 +249,19 @@ pre code {
   color: var(--text);
 }
 
+.code-box pre.prompt-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-sans);
+  font-size: 0.87rem;
+  line-height: 1.55;
+}
+
+.code-box pre.prompt-pre code {
+  font-family: inherit;
+  font-size: inherit;
+}
+
 .note {
   margin: 0.65rem 0 0;
   font-size: 0.86rem;

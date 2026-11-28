@@ -162,13 +162,18 @@ call-for-data-app/
 
 ## Quickstart
 
-### Contributors — Scrub & Package Locally
-```bash
-# 1. Dry-run to inspect included files & redacted secret categories (writes nothing)
-python3 cli/cfd_pack.py --dry-run
+### Contributors — Prepare a Folder, Scrub & Package Locally
+Create a folder (e.g. `./inkling-export`) containing **only** the coding-agent sessions (Claude Code, Codex, OpenCode, Cursor, Aider, custom harnesses) and kernel/inference repos you want to donate—or ask your coding agent to assemble `./inkling-export/` for you—then scrub and pack **only that folder** (the CLI never scans `~/.claude` or your home directory automatically):
 
-# 2. Create a redacted .tar.gz (adds extra repos/traces with --include)
-python3 cli/cfd_pack.py --include ~/work/my-cuda-kernels --anonymize-home --output traces.tar.gz
+```bash
+# Optional: list detected local coding-agent trace directories (read-only)
+python3 cli/cfd_pack.py --list-agent-dirs
+
+# 1. Dry-run your staging folder to inspect included files & redacted categories (writes nothing)
+python3 cli/cfd_pack.py ./inkling-export --dry-run
+
+# 2. Create a redacted .tar.gz ready to upload
+python3 cli/cfd_pack.py ./inkling-export --anonymize-home -o inkling-submission.tar.gz
 ```
 
 ### Operators — Offline 3-Stage Sanitizer (Before Post-Training)

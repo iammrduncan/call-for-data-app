@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Call for Data — Local Secret-Scrubbing & Archive Packaging CLI.
 
-Collects `~/.claude/projects` (and optional extra trace/repo paths), redacts
-API keys, credentials, private keys, and `.env` values without mutating source
-files, prints an audit report (`--dry-run`), and builds a clean `.tar.gz` ready
-to upload to the Call for Data portal.
+Scrubs API keys, credentials, private keys, and `.env` values from explicit
+folder(s) or file(s) you choose to share (coding-agent traces from Claude Code,
+Codex, OpenCode, Cursor, Aider, custom harnesses, and/or repositories) without
+mutating source files, prints an audit report (`--dry-run`), and builds a clean
+`.tar.gz` ready to upload to the Call for Data portal.
+
+SAFETY DEFAULT: This tool NEVER scans `~/.claude` or any home directory
+automatically. You explicitly choose which folder(s) to scrub and pack.
 """
 
 from __future__ import annotations
@@ -555,25 +559,52 @@ def print_report(report: PackReport, stream: Any = None) -> None:
         )
 
 
+# Common local coding-agent trace locations checked ONLY when --list-agent-dirs is run.
+KNOWN_AGENT_DIRS: list[tuple[str, Path]] = [
+    ("Claude Code projects", Path.home() / ".claude" / "projects"),
+    ("Codex CLI sessions", Path.home() / ".codex" / "sessions"),
+    ("OpenCode storage", Path.home() / ".local" / "share" / "opencode"),
+    ("Gemini CLI tmp/sessions", Path.home() / ".gemini" / "tmp"),
+    ("Antigravity brain", Path.home() / ".gemini" / "antigravity" / "brain"),
+]
+
+
+def list_detected_agent_dirs(stream: Any = None) -> int:
+    """Read-only helper showing which local coding-agent trace folders exist."""
+    out = stream or sys.stdout
+    print("Detected local coding-agent trace directories (read-only; nothing packed):", file=out)
+    found_any = False
+    for label, path in KNOWN_AGENT_DIRS:
+        if path.exists():
+            found_any = True
+            print(f"  - {label}: {path}", file=out)
+    if not found_any:
+        print("  (none of the default agent trace paths were found)", file=out)
+    print(
+        "\nCopy ONLY the sessions/repos you want to donate into a staging folder (e.g. ./inkling-export),\n"
+        "then run:\n"
+        "  python3 cli/cfd_pack.py ./inkling-export --dry-run\n"
+        "  python3 cli/cfd_pack.py ./inkling-export --anonymize-home -o submission.tar.gz",
+        file=out,
+    )
+    return 0
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cfd-pack",
         description=(
-            "Scrub secrets from Claude Code traces (~/.claude/projects) and optional "
-            "repositories, inspect redactions with --dry-run, and package a clean .tar.gz "
-            "for the Inkling 2 Mini Call for Data portal."
+            "Scrub secrets from explicit folder(s) or file(s) of coding-agent traces "
+            "and repositories, inspect redactions with --dry-run, and package a clean "
+            ".tar.gz for the Inkling 2 Mini Call for Data portal. Never scans your "
+            "home directory automatically."
         ),
     )
     parser.add_argument(
-        "--claude-dir",
+        "paths",
+        nargs="*",
         type=Path,
-        default=None,
-        help="Path to Claude Code projects directory (default: ~/.claude/projects).",
-    )
-    parser.add_argument(
-        "--no-default-claude",
-        action="store_true",
-        help="Do not automatically scan ~/.claude/projects; only pack --include paths.",
+        help="Folder(s) or file(s) to scrub and pack (e.g. ./inkling-export ./my-kernel-repo).",
     )
     parser.add_argument(
         "-i",
@@ -581,7 +612,23 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=Path,
         action="append",
         default=[],
-        help="Additional trace folder, file, or repository to scrub and include (repeatable).",
+        help="Additional folder or file to scrub and include (repeatable; equivalent to positional paths).",
+    )
+    parser.add_argument(
+        "--claude-dir",
+        type=Path,
+        default=None,
+        help="Optional explicit path to a Claude Code projects directory (not scanned unless specified).",
+    )
+    parser.add_argument(
+        "--no-default-claude",
+        action="store_true",
+        help="Deprecated no-op kept for compatibility (default never scans ~/.claude/projects).",
+    )
+    parser.add_argument(
+        "--list-agent-dirs",
+        action="store_true",
+        help="List detected local coding-agent trace folders (read-only) and exit.",
     )
     parser.add_argument(
         "--exclude",
@@ -646,25 +693,29 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
 
-    claude_dir: Path | None = None
-    if not args.no_default_claude:
-        if args.claude_dir is not None:
-            candidate = args.claude_dir.expanduser()
-            if not candidate.exists():
-                print(
-                    f"Error: Specified --claude-dir does not exist: {args.claude_dir}",
-                    file=sys.stderr,
-                )
-                return 2
-            claude_dir = candidate.resolve()
-        else:
-            default_claude = Path.home() / ".claude" / "projects"
-            if default_claude.exists():
-                claude_dir = default_claude.resolve()
+    if args.list_agent_dirs:
+        return list_detected_agent_dirs()
 
-    if claude_dir is None and not args.include:
+    claude_dir: Path | None = None
+    if args.claude_dir is not None and not args.no_default_claude:
+        candidate = args.claude_dir.expanduser()
+        if not candidate.exists():
+            print(
+                f"Error: Specified --claude-dir does not exist: {args.claude_dir}",
+                file=sys.stderr,
+            )
+            return 2
+        claude_dir = candidate.resolve()
+
+    include_paths: list[Path] = [*args.paths, *args.include]
+
+    if claude_dir is None and not include_paths:
         print(
-            "Error: No input sources found. ~/.claude/projects does not exist and no --include paths were specified.",
+            "Error: Specify at least one folder or file to scrub and pack.\n"
+            "Example:\n"
+            "  python3 cli/cfd_pack.py ./inkling-export --dry-run\n"
+            "  python3 cli/cfd_pack.py ./inkling-export --anonymize-home -o submission.tar.gz\n"
+            "Tip: run with --list-agent-dirs to see where local coding agents store session logs.",
             file=sys.stderr,
         )
         return 2
@@ -680,7 +731,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         report = run_pack(
             claude_dir=claude_dir,
-            include_paths=args.include,
+            include_paths=include_paths,
             output_path=output_path,
             dry_run=args.dry_run,
             exclude_patterns=args.exclude,

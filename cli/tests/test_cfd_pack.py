@@ -402,6 +402,35 @@ class TestScrubberAndPackager(unittest.TestCase):
         self.assertEqual(rc_cap, 1)
         self.assertFalse(tiny_out.exists())
 
+    def test_positional_folder_paths_and_no_implicit_home_scan(self) -> None:
+        # Running with zero paths must exit 2 instead of silently scanning ~/.claude/projects.
+        self.assertEqual(cfd_pack.main(["--dry-run"]), 2)
+
+        # Positional folder path works directly (agent-agnostic staging folder workflow).
+        out_archive = self.root / "positional.tar.gz"
+        with redirect_stdout(io.StringIO()):
+            rc = cfd_pack.main(
+                [
+                    str(self.repo_dir),
+                    "--output",
+                    str(out_archive),
+                ]
+            )
+        self.assertEqual(rc, 0)
+        self.assertTrue(out_archive.exists())
+        with tarfile.open(out_archive, "r:gz") as tf:
+            names = tf.getnames()
+            self.assertTrue(any(n.endswith("fp8_gemm.py") for n in names))
+            # Never implicitly included claude_projects
+            self.assertFalse(any(n.startswith("claude_projects/") for n in names))
+
+        # --list-agent-dirs exits 0 cleanly without creating any archive
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc_list = cfd_pack.main(["--list-agent-dirs"])
+        self.assertEqual(rc_list, 0)
+        self.assertIn("Detected local coding-agent trace directories", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
