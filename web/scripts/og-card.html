@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #fafaf9;
+        color: #111827;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto,
+          "Liberation Sans", "DejaVu Sans", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .frame {
+        width: 1200px;
+        height: 630px;
+        padding: 56px 72px 52px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border-top: 6px solid #111827;
+        background: #fafaf9;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          "Liberation Mono", "DejaVu Sans Mono", monospace;
+        font-size: 20px;
+        letter-spacing: -0.01em;
+      }
+      .domain {
+        font-weight: 700;
+        color: #111827;
+      }
+      .meta {
+        color: #6b7280;
+        font-size: 18px;
+      }
+      .center {
+        margin: 0;
+      }
+      h1 {
+        margin: 0 0 22px;
+        font-size: 74px;
+        font-weight: 800;
+        line-height: 1.06;
+        letter-spacing: -0.035em;
+        color: #111827;
+      }
+      .kicker {
+        display: block;
+        color: #4b5563;
+        font-weight: 600;
+        font-size: 32px;
+        letter-spacing: -0.015em;
+        margin-bottom: 10px;
+      }
+      .sub {
+        margin: 0;
+        font-size: 27px;
+        line-height: 1.42;
+        color: #4b5563;
+        max-width: 960px;
+      }
+      .bottom {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 36px;
+        padding-top: 28px;
+        border-top: 1px solid #d6d3d1;
+      }
+      .col-num {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          "Liberation Mono", "DejaVu Sans Mono", monospace;
+        font-size: 15px;
+        font-weight: 700;
+        color: #6b7280;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+      .col-title {
+        font-size: 20px;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 4px;
+      }
+      .col-desc {
+        font-size: 16px;
+        line-height: 1.38;
+        color: #4b5563;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <div class="top">
+        <span class="domain">callfordata.iammrduncan.com</span>
+        <span class="meta">OPEN SOURCE · APACHE 2.0</span>
+      </div>
+
+      <div class="center">
+        <span class="kicker">Community Call for Data</span>
+        <h1>Post-Train Inkling 2 Mini</h1>
+        <p class="sub">
+          Donate scrubbed coding-agent traces &amp; GPU kernel/inference repos to build a
+          stronger kernel and inference engineering agent.
+        </p>
+      </div>
+
+      <div class="bottom">
+        <div>
+          <div class="col-num">01 · Scrub locally</div>
+          <div class="col-title">Pick your own folder</div>
+          <div class="col-desc">Any coding agent · local dry-run scrubber</div>
+        </div>
+        <div>
+          <div class="col-num">02 · Upload safely</div>
+          <div class="col-title">Write-only private R2</div>
+          <div class="col-desc">Zero download routes · up to 10 GiB multipart</div>
+        </div>
+        <div>
+          <div class="col-num">03 · Full transparency</div>
+          <div class="col-title">3-stage sanitizer</div>
+          <div class="col-desc">Static + Clef Flash + Inkling 2 Mini · receipts</div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
