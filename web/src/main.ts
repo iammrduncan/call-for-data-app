@@ -6,8 +6,10 @@ import {
 import { mountTurnstile, type TurnstileController } from './turnstile.js';
 import {
   buildReceiptDownload,
+  DEFAULT_ALLOWED_EXTENSIONS,
   formatBytes,
   formatDuration,
+  isAllowedArchiveFilename,
   UploadAbortedError,
   uploadSubmission,
   validateSubmissionForm,
@@ -41,6 +43,7 @@ const checkScrubbedEl = el<HTMLInputElement>('check-scrubbed');
 const checkReviewedEl = el<HTMLInputElement>('check-reviewed');
 const handleEl = el<HTMLInputElement>('handle');
 const emailEl = el<HTMLInputElement>('email');
+const creditOptInEl = document.getElementById('credit-opt-in') as HTMLInputElement | null;
 const notesEl = el<HTMLTextAreaElement>('notes');
 const consentAcceptedEl = el<HTMLInputElement>('consent-accepted');
 const consentTextEl = el<HTMLParagraphElement>('consent-text');
@@ -104,7 +107,17 @@ function setSelectedFile(file: File | null) {
   selectedFilesizeEl.textContent = formatBytes(file.size);
 
   if (config) {
-    if (file.size > config.maxUploadBytes) {
+    const allowedExts = config.allowedExtensions?.length
+      ? config.allowedExtensions
+      : DEFAULT_ALLOWED_EXTENSIONS;
+    if (!isAllowedArchiveFilename(file.name, allowedExts)) {
+      selectedModeEl.textContent = 'Unsupported file type';
+      selectedModeEl.className = 'meta-tag';
+      showError(
+        formErrorEl,
+        `Unsupported file type. Allowed formats: ${allowedExts.join(', ')} (.tar.gz recommended).`,
+      );
+    } else if (file.size > config.maxUploadBytes) {
       selectedModeEl.textContent = `Too large (max ${formatBytes(config.maxUploadBytes)})`;
       selectedModeEl.className = 'meta-tag';
       showError(
@@ -132,6 +145,7 @@ function renderReceipt(receipt: Receipt) {
 
   const entries: Array<[string, string]> = [
     ['Handle', receipt.handle],
+    ['Public Credit Opt-In', receipt.creditOptIn ? 'Yes (credit by handle)' : 'No (private)'],
     ['Email', receipt.email],
     ['Archive File', receipt.filename],
     [
@@ -258,6 +272,7 @@ formEl.addEventListener('submit', async (e) => {
   const formState = {
     handle: handleEl.value,
     email: emailEl.value,
+    creditOptIn: Boolean(creditOptInEl?.checked),
     notes: notesEl.value,
     secretsScrubbedChecked: checkScrubbedEl.checked,
     filesReviewedChecked: checkReviewedEl.checked,
@@ -385,6 +400,7 @@ newUploadBtnEl.addEventListener('click', () => {
   lastReceipt = null;
   setSelectedFile(null);
   notesEl.value = '';
+  if (creditOptInEl) creditOptInEl.checked = false;
   checkScrubbedEl.checked = false;
   checkReviewedEl.checked = false;
   consentAcceptedEl.checked = false;

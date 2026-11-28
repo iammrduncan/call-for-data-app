@@ -1,13 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const INIT_SQL_PATH = resolve(__dirname, '../migrations/0001_init.sql');
+const MIGRATIONS_DIR = resolve(__dirname, '../migrations');
 
 /**
- * Real SQLite-backed D1Database test double executing the actual D1 migration SQL.
+ * Real SQLite-backed D1Database test double executing all D1 SQL migrations in order.
  */
 export class MockD1Database {
   public readonly sqlite: DatabaseSync;
@@ -15,8 +15,13 @@ export class MockD1Database {
 
   constructor() {
     this.sqlite = new DatabaseSync(':memory:');
-    const initSql = readFileSync(INIT_SQL_PATH, 'utf8');
-    this.sqlite.exec(initSql);
+    const files = readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
+    for (const file of files) {
+      const sql = readFileSync(resolve(MIGRATIONS_DIR, file), 'utf8');
+      this.sqlite.exec(sql);
+    }
   }
 
   prepare(query: string): D1PreparedStatement {

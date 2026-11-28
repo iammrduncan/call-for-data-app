@@ -18,7 +18,7 @@
   --success-bg: #f0fdf4;
   --success-border: #bbf7d0;
   --radius: 8px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -722,4 +722,21 @@ textarea:focus,
   flex-wrap: wrap;
   gap: 0.45rem 0.65rem;
   align-items: center;
+}
+
+.legal-doc h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+}
+
+.legal-doc h2 {
+  margin: 1.65rem 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.legal-doc p {
+  margin: 0.5rem 0 0.85rem;
+  color: var(--muted);
 }

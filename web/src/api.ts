@@ -5,6 +5,7 @@ export interface PortalConfig {
   multipartThresholdBytes: number;
   partSizeBytes: number;
   presignTtlSeconds: number;
+  allowedExtensions?: string[];
   consentVersion: string;
   consentText: string;
   contactEmail: string;
@@ -13,6 +14,7 @@ export interface PortalConfig {
 export interface CreateSubmissionRequest {
   handle: string;
   email: string;
+  creditOptIn?: boolean;
   notes?: string;
   filename: string;
   sizeBytes: number;
@@ -61,6 +63,7 @@ export interface Receipt {
   submissionId: string;
   handle: string;
   email: string;
+  creditOptIn?: boolean;
   filename: string;
   declaredSizeBytes: number;
   uploadedSizeBytes: number | null;

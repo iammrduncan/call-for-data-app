@@ -9,6 +9,7 @@ export function toPublicSubmission(row: SubmissionRow): PublicSubmission {
     id: row.id,
     handle: row.handle,
     email: row.email,
+    creditOptIn: Boolean(row.credit_opt_in),
     consentVersion: row.consent_version,
     consentAcceptedAt: row.consent_accepted_at,
     notes: row.notes,
@@ -36,14 +37,14 @@ export async function insertSubmission(
   await db
     .prepare(
       `INSERT INTO submissions (
-        id, handle, email, consent_version, consent_accepted_at, notes,
+        id, handle, email, credit_opt_in, consent_version, consent_accepted_at, notes,
         filename, declared_size_bytes, uploaded_size_bytes,
         upload_mode, part_size_bytes, total_parts,
         r2_prefix, r2_key, r2_upload_id, r2_etag,
         upload_token_hash, upload_expires_at, requester_ip_hash,
         status, created_at, completed_at, deleted_at, deletion_reason
       ) VALUES (
-        ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?,
@@ -55,6 +56,7 @@ export async function insertSubmission(
       row.id,
       row.handle,
       row.email,
+      row.credit_opt_in,
       row.consent_version,
       row.consent_accepted_at,
       row.notes,

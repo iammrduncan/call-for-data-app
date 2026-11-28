@@ -4,14 +4,33 @@ import {
   type Receipt,
 } from './api.js';
 
+export const DEFAULT_ALLOWED_EXTENSIONS = [
+  '.tar.gz',
+  '.tgz',
+  '.zip',
+  '.tar',
+  '.tar.zst',
+  '.tar.xz',
+  '.jsonl',
+] as const;
+
 export interface SubmissionFormState {
   handle: string;
   email: string;
+  creditOptIn?: boolean;
   notes: string;
   secretsScrubbedChecked: boolean;
   filesReviewedChecked: boolean;
   consentAccepted: boolean;
   turnstileToken: string;
+}
+
+export function isAllowedArchiveFilename(
+  filename: string,
+  allowedExtensions: readonly string[] = DEFAULT_ALLOWED_EXTENSIONS,
+): boolean {
+  const lower = filename.trim().toLowerCase();
+  return allowedExtensions.some((ext) => lower.endsWith(ext) && lower.length > ext.length);
 }
 
 export interface UploadProgressSnapshot {
@@ -96,6 +115,12 @@ export function validateSubmissionForm(
   }
   if (!file) {
     return 'Please select an archive file to upload.';
+  }
+  const allowedExts = config.allowedExtensions?.length
+    ? config.allowedExtensions
+    : DEFAULT_ALLOWED_EXTENSIONS;
+  if (!isAllowedArchiveFilename(file.name, allowedExts)) {
+    return `Unsupported file type. Allowed formats: ${allowedExts.join(', ')} (.tar.gz recommended).`;
   }
   if (file.size <= 0) {
     return 'Selected file is empty (0 bytes).';
@@ -219,6 +244,7 @@ export async function uploadSubmission(
     {
       handle: form.handle.trim(),
       email: form.email.trim(),
+      creditOptIn: Boolean(form.creditOptIn),
       notes: form.notes.trim() || undefined,
       filename: file.name,
       sizeBytes: file.size,

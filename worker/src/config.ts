@@ -11,12 +11,23 @@ export const MIN_PRESIGN_TTL_SECONDS = 60;
 export const MAX_PRESIGN_TTL_SECONDS = 3600;
 export const DEFAULT_MAX_SUBMISSIONS_PER_IP_PER_HOUR = 10;
 export const MIN_ADMIN_TOKEN_LENGTH = 32;
-export const DEFAULT_CONSENT_VERSION = '2026-11-v1';
+export const DEFAULT_CONSENT_VERSION = '2026-11-v2';
+
+export const ALLOWED_UPLOAD_EXTENSIONS = [
+  '.tar.gz',
+  '.tgz',
+  '.zip',
+  '.tar',
+  '.tar.zst',
+  '.tar.xz',
+  '.jsonl',
+] as const;
 
 export const CANONICAL_CONSENT_TEXT =
   'I confirm that I have the right to share these files and have scrubbed API keys, credentials, and private secrets before uploading. ' +
-  'I grant permission to store, filter, process, and transform this submission into post-training datasets for Inkling 2 Mini and related kernel/inference coding agents. ' +
-  'I understand that I can request deletion of my raw uploaded data at any time using my Submission ID and registered email, after which all files under my submission prefix will be purged from R2 and excluded from future training runs. ' +
+  'I grant permission to store, sanitize, filter, and use this submission to build private training datasets for post-training Inkling 2 Mini and future kernel/inference coding-agent model iterations. ' +
+  'I understand that resulting model weights are intended to be released as open-weight models, while my uploaded raw and sanitized datasets will stay private (training-only and never redistributed publicly), and my handle will only be credited publicly if I check the optional credit box. ' +
+  'I understand that no automated email receipt is sent—I should save my Submission ID on completion—and I can request deletion of my raw uploaded files at any time from my registered email, after which everything under submissions/<id>/ will be purged from R2 and excluded from future training runs. ' +
   'I also understand that any data already incorporated into a trained model checkpoint cannot be retroactively removed from that checkpoint.';
 
 function parsePositiveInt(
@@ -95,6 +106,7 @@ export function loadConfig(env: Env): AppConfig {
     partSizeBytes,
     presignTtlSeconds,
     maxSubmissionsPerIpPerHour,
+    allowedExtensions: ALLOWED_UPLOAD_EXTENSIONS,
     consentVersion: (env.CONSENT_VERSION || DEFAULT_CONSENT_VERSION).trim(),
     consentText: CANONICAL_CONSENT_TEXT,
     allowedOrigin: sanitizeAllowedOrigin(env.ALLOWED_ORIGIN),

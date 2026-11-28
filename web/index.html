@@ -6,7 +6,7 @@
     <title>Call for Data — Inkling 2 Mini</title>
     <meta
       name="description"
-      content="Donate scrubbed coding-agent traces and kernel/inference repos to post-train Inkling 2 Mini. Write-only private R2 uploads up to 10 GiB with Submission ID receipts."
+      content="Donate scrubbed coding-agent traces and kernel/inference repos to post-train Inkling 2 Mini and future kernel/inference coding agents. Open-weight models, private datasets, write-only R2 uploads up to 10 GiB."
     />
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://callfordata.iammrduncan.com/" />
@@ -22,7 +22,7 @@
     />
     <meta
       property="og:description"
-      content="Donate scrubbed coding-agent traces &amp; kernel/inference repos. Pick only the folder you want to share, scrub locally, and upload to write-only private Cloudflare R2."
+      content="Donate scrubbed coding-agent traces &amp; kernel/inference repos. Open-weight model release, private training-only dataset, local scrubber, and write-only R2 uploads up to 10 GiB."
     />
     <meta property="og:image" content="https://callfordata.iammrduncan.com/og.png" />
     <meta property="og:image:secure_url" content="https://callfordata.iammrduncan.com/og.png" />
@@ -42,7 +42,7 @@
     />
     <meta
       name="twitter:description"
-      content="Donate scrubbed coding-agent traces &amp; kernel/inference repos. Local folder scrubber, write-only private R2 (10 GiB), and an open 3-stage sanitizer."
+      content="Donate scrubbed coding-agent traces &amp; kernel/inference repos. Open-weight model release, private dataset, write-only R2 (10 GiB), and open 3-stage sanitizer."
     />
     <meta name="twitter:image" content="https://callfordata.iammrduncan.com/og.png" />
     <meta
@@ -59,7 +59,8 @@
           <a href="#what">What we need</a>
           <a href="#prepare">Prepare</a>
           <a href="#upload-section">Upload</a>
-          <a href="#privacy">Privacy</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
           <a
             href="https://discord.gg/3Qs2uejUf9"
             target="_blank"
@@ -80,13 +81,17 @@
       <section class="intro">
         <h1>Call for Data: Inkling 2 Mini</h1>
         <p class="lead">
-          We're building a curated post-training dataset to turn <strong>Inkling 2 Mini</strong>
-          into a strong <strong>kernel and inference writing agent</strong>—one that understands
-          iterative CUDA, Triton, HIP, C++, and Rust kernel engineering, profiling loops, memory
-          coalescing, quantization, and inference engine debugging end to end.
+          We're building a private post-training dataset to train <strong>Inkling 2 Mini</strong>
+          (and future kernel/inference coding-agent model iterations) into a strong
+          <strong>kernel and inference writing agent</strong>—covering iterative CUDA, Triton, HIP,
+          C++, and Rust kernel engineering, profiling loops, memory coalescing, quantization, and
+          inference engine debugging end to end.
         </p>
         <p class="lead-sub">
-          Questions or want to coordinate with other contributors?
+          <strong>Release policy:</strong> Resulting trained model weights are intended for
+          <strong>open-weight release</strong>, while your uploaded raw and sanitized datasets stay
+          <strong>strictly private</strong> (training-only, never redistributed publicly). Optional
+          handle credit is available via opt-in below. Questions?
           <a
             href="https://discord.gg/3Qs2uejUf9"
             target="_blank"
@@ -107,8 +112,8 @@
         <ul class="bullet-list">
           <li>
             <strong>Coding-agent traces &amp; sessions from any agent:</strong> Claude Code, Codex
-            CLI, OpenCode, Cursor, Aider, Gemini CLI, or custom harnesses—including tool calls,
-            compiler and profiler errors, retries, and final fixes.
+            CLI, OpenCode, Cursor, Aider, Cline/Roo, Gemini CLI, or custom harnesses—including tool
+            calls, compiler and profiler errors, retries, and final fixes.
           </li>
           <li>
             <strong>Kernel &amp; inference repositories:</strong> CUDA, Triton, CUTLASS, CuTe,
@@ -140,7 +145,7 @@
           </div>
           <pre class="prompt-pre"><code id="agent-prompt">Help me prepare a folder `./inkling-export/` to donate to the Inkling 2 Mini Call for Data (kernel &amp; inference coding agent post-training).
 
-1. Check where my coding agent(s) store session traces (Claude Code, Codex, OpenCode, Aider, Cursor, etc.) and list only projects/sessions related to GPU kernels, inference engines, compilers, or systems optimization.
+1. Check where my coding agent(s) store session traces (Claude Code, Codex, OpenCode, Cursor, Aider `.aider.chat.history.md`, Cline/Roo, etc.) and list only projects/sessions related to GPU kernels, inference engines, compilers, or systems optimization.
 2. Ask me to confirm which sessions and repos to include—never copy employer/confidential work or unrelated projects.
 3. Copy the confirmed session logs into `./inkling-export/sessions/` and repos into `./inkling-export/repos/` (never modify originals).
 4. Clone https://github.com/iammrduncan/call-for-data-app if needed, run `python3 call-for-data-app/cli/cfd_pack.py ./inkling-export --dry-run` so I can inspect the file list and redactions, then build `inkling-submission.tar.gz` once I approve.</code></pre>
@@ -183,7 +188,7 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
           <div class="details-body">
             <p><strong>Useful flags:</strong></p>
             <ul class="bullet-list compact">
-              <li><code>--list-agent-dirs</code> — read-only list of detected local coding-agent trace paths (Claude Code, Codex, OpenCode, Gemini CLI, Antigravity).</li>
+              <li><code>--list-agent-dirs</code> — read-only list of detected local coding-agent trace paths (Claude Code, Codex, OpenCode, Cursor, Aider global &amp; per-repo <code>.aider.chat.history.md</code>, Cline/Roo, Gemini CLI, Antigravity).</li>
               <li><code>--exclude &lt;glob&gt;</code> — skip extra files or directories (repeatable).</li>
               <li><code>--exclude-env</code> — drop <code>.env</code> / <code>.env.*</code> files completely instead of redacting values in place.</li>
               <li><code>--anonymize-home</code> — replace <code>/home/&lt;user&gt;</code> and <code>/Users/&lt;user&gt;</code> with generic paths.</li>
@@ -221,8 +226,8 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
             </div>
             <p class="step-desc">
               Uploads stream directly from your browser to our private Cloudflare R2 bucket via
-              1-hour presigned links (single-PUT or resumable multipart). Save your Submission ID
-              receipt at the end.
+              1-hour presigned links (single-PUT or resumable multipart). <strong>No automated
+              email receipt is sent</strong>—copy or download your receipt on the next screen.
             </p>
           </div>
         </div>
@@ -271,8 +276,18 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
                 autocomplete="email"
                 required
               />
-              <small class="hint">Used only to verify deletion requests.</small>
+              <small class="hint">Never published; used only to verify deletion requests (no email receipt is sent).</small>
             </div>
+          </div>
+
+          <div class="field">
+            <label class="check-item">
+              <input type="checkbox" id="credit-opt-in" />
+              <span>
+                <strong>Credit my handle publicly (optional):</strong> list my handle in model
+                cards / acknowledgments when trained weights are released.
+              </span>
+            </label>
           </div>
 
           <div class="field">
@@ -295,10 +310,15 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
               role="button"
               aria-label="Choose or drop archive file"
             >
-              <input id="file-input" type="file" class="sr-only" />
+              <input
+                id="file-input"
+                type="file"
+                accept=".tar.gz,.tgz,.zip,.tar,.tar.zst,.tar.xz,.jsonl,application/gzip,application/x-gzip,application/zip"
+                class="sr-only"
+              />
               <div id="dropzone-empty">
-                <span class="drop-title">Drop your <code>.tar.gz</code> here or click to choose</span>
-                <span class="hint" id="dropzone-hint">Up to 10 GiB · multipart resumable upload</span>
+                <span class="drop-title">Drop your <code>.tar.gz</code> archive here or click to choose</span>
+                <span class="hint" id="dropzone-hint">Accepted: .tar.gz, .tgz, .zip, .tar, .tar.zst, .tar.xz, .jsonl · up to 10 GiB</span>
               </div>
               <div id="dropzone-selected" class="hidden">
                 <div class="file-line">
@@ -322,8 +342,10 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
             <label class="check-item">
               <input type="checkbox" id="consent-accepted" required />
               <span>
-                I agree to these terms, including that data already baked into a trained model
-                checkpoint cannot be removed from that checkpoint.
+                I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Submission Terms</a>
+                and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>,
+                including that data already baked into a trained model checkpoint cannot be removed
+                from that checkpoint.
               </span>
             </label>
           </div>
@@ -370,8 +392,11 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
         <div class="step-head">
           <span class="step-num step-num-done">✓</span>
           <div>
-            <h2>Upload complete — save your receipt</h2>
-            <p class="step-desc">Keep this Submission ID in case you ever want your raw data deleted.</p>
+            <h2>Upload complete — save your receipt now</h2>
+            <p class="step-desc">
+              <strong>No email receipt is sent automatically.</strong> Copy your Submission ID or
+              download the JSON receipt now in case you ever want your raw data deleted.
+            </p>
           </div>
         </div>
 
@@ -405,6 +430,14 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
         <h2 id="privacy-title">Security, privacy &amp; deletion rights</h2>
         <dl class="facts">
           <div>
+            <dt>Open-weight models, private dataset</dt>
+            <dd>
+              Trained model weights are intended to be released publicly as open-weight models. Your
+              raw uploads and sanitized training derivatives remain strictly private (training-only,
+              never redistributed publicly). Public handle credit is opt-in only.
+            </dd>
+          </div>
+          <div>
             <dt>Private storage, zero exposed keys</dt>
             <dd>
               Files upload directly to a strictly private Cloudflare R2 bucket under
@@ -415,10 +448,10 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
             </dd>
           </div>
           <div>
-            <dt>Bot &amp; abuse protection</dt>
+            <dt>Bot, file-type &amp; abuse protection</dt>
             <dd>
-              Cloudflare Turnstile, per-IP rate limiting, and server-enforced 10 GiB upload caps
-              keep the portal clean.
+              Cloudflare Turnstile, archive extension validation, per-IP rate limiting, and
+              server-enforced 10 GiB upload caps keep the portal clean.
             </dd>
           </div>
           <div>
@@ -442,7 +475,8 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
           <div>
             <dt>Deletion requests &amp; upfront checkpoint caveat</dt>
             <dd>
-              Every submission is logged in Cloudflare D1 under its Submission ID. Email
+              Every submission is logged in Cloudflare D1 under its Submission ID (no automated email
+              is sent—save your receipt on completion). Email
               <a href="mailto:shannon@iammrduncan.com">shannon@iammrduncan.com</a> from your
               registered address with your Submission ID to permanently purge everything under
               <code>submissions/&lt;id&gt;/</code> from R2 and exclude it from all future dataset
@@ -457,12 +491,16 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
         <div class="footer-links">
           <span>Open source (Apache 2.0)</span>
           <span>·</span>
+          <a href="/privacy">Privacy Policy</a>
+          <span>·</span>
+          <a href="/terms">Submission Terms</a>
+          <span>·</span>
           <a
             href="https://discord.gg/3Qs2uejUf9"
             target="_blank"
             rel="noopener noreferrer"
           >
-            Join Discord for questions
+            Join Discord
           </a>
           <span>·</span>
           <a
@@ -470,7 +508,7 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
             target="_blank"
             rel="noopener noreferrer"
           >
-            github.com/iammrduncan/call-for-data-app
+            GitHub
           </a>
         </div>
       </footer>

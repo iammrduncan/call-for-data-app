@@ -48,6 +48,7 @@ export interface AppConfig {
   partSizeBytes: number;
   presignTtlSeconds: number;
   maxSubmissionsPerIpPerHour: number;
+  allowedExtensions: readonly string[];
   consentVersion: string;
   consentText: string;
   allowedOrigin: string;
@@ -57,6 +58,7 @@ export interface SubmissionRow {
   id: string;
   handle: string;
   email: string;
+  credit_opt_in: number;
   consent_version: string;
   consent_accepted_at: string;
   notes: string | null;
@@ -84,6 +86,7 @@ export interface PublicSubmission {
   id: string;
   handle: string;
   email: string;
+  creditOptIn: boolean;
   consentVersion: string;
   consentAcceptedAt: string;
   notes: string | null;
@@ -107,6 +110,7 @@ export interface ReceiptPayload {
   submissionId: string;
   handle: string;
   email: string;
+  creditOptIn: boolean;
   filename: string;
   declaredSizeBytes: number;
   uploadedSizeBytes: number | null;

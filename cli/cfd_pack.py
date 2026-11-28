@@ -560,27 +560,79 @@ def print_report(report: PackReport, stream: Any = None) -> None:
 
 
 # Common local coding-agent trace locations checked ONLY when --list-agent-dirs is run.
-KNOWN_AGENT_DIRS: list[tuple[str, Path]] = [
-    ("Claude Code projects", Path.home() / ".claude" / "projects"),
-    ("Codex CLI sessions", Path.home() / ".codex" / "sessions"),
-    ("OpenCode storage", Path.home() / ".local" / "share" / "opencode"),
-    ("Gemini CLI tmp/sessions", Path.home() / ".gemini" / "tmp"),
-    ("Antigravity brain", Path.home() / ".gemini" / "antigravity" / "brain"),
-]
+def get_known_agent_dirs(home: Path | None = None) -> list[tuple[str, Path]]:
+    h = home or Path.home()
+    return [
+        ("Claude Code projects", h / ".claude" / "projects"),
+        ("Codex CLI sessions", h / ".codex" / "sessions"),
+        ("OpenCode storage (Linux/XDG)", h / ".local" / "share" / "opencode"),
+        ("OpenCode storage (macOS)", h / "Library" / "Application Support" / "opencode"),
+        ("Cursor workspace storage (macOS)", h / "Library" / "Application Support" / "Cursor" / "User" / "workspaceStorage"),
+        ("Cursor workspace storage (Linux)", h / ".config" / "Cursor" / "User" / "workspaceStorage"),
+        ("Cursor workspace storage (Windows)", h / "AppData" / "Roaming" / "Cursor" / "User" / "workspaceStorage"),
+        ("Cursor user directory", h / ".cursor"),
+        ("Aider global chat history", h / ".aider.chat.history.md"),
+        ("Cline / Roo Code (macOS)", h / "Library" / "Application Support" / "Code" / "User" / "globalStorage" / "saoudrizwan.claude-dev"),
+        ("Cline / Roo Code (Linux)", h / ".config" / "Code" / "User" / "globalStorage" / "saoudrizwan.claude-dev"),
+        ("Gemini CLI tmp/sessions", h / ".gemini" / "tmp"),
+        ("Antigravity brain", h / ".gemini" / "antigravity" / "brain"),
+    ]
 
 
-def list_detected_agent_dirs(stream: Any = None) -> int:
+def find_repo_aider_histories(search_roots: list[Path], max_depth: int = 3) -> list[Path]:
+    """Find per-repo `.aider.chat.history.md` files up to max_depth under search_roots."""
+    found: list[Path] = []
+    for root in search_roots:
+        if not root.exists() or not root.is_dir():
+            continue
+        root_depth = len(root.parts)
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+            cur = Path(dirpath)
+            depth = len(cur.parts) - root_depth
+            dirnames[:] = [
+                d for d in sorted(dirnames)
+                if d not in DEFAULT_SKIP_DIRS and d != ".git" and depth < max_depth
+            ]
+            if ".aider.chat.history.md" in filenames:
+                found.append(cur / ".aider.chat.history.md")
+    return sorted(found)
+
+
+def list_detected_agent_dirs(
+    stream: Any = None,
+    *,
+    home: Path | None = None,
+    search_roots: list[Path] | None = None,
+) -> int:
     """Read-only helper showing which local coding-agent trace folders exist."""
     out = stream or sys.stdout
+    h = home or Path.home()
     print("Detected local coding-agent trace directories (read-only; nothing packed):", file=out)
     found_any = False
-    for label, path in KNOWN_AGENT_DIRS:
+    for label, path in get_known_agent_dirs(h):
         if path.exists():
             found_any = True
             print(f"  - {label}: {path}", file=out)
+
+    # Aider stores `.aider.chat.history.md` inside individual git repositories.
+    aider_roots = search_roots if search_roots is not None else [
+        p for p in (Path.cwd(), h / "github", h / "code", h / "work", h / "projects", h / "src")
+        if p.exists()
+    ]
+    seen_aider: set[Path] = set()
+    for hist in find_repo_aider_histories(aider_roots):
+        resolved = hist.resolve()
+        if resolved in seen_aider:
+            continue
+        seen_aider.add(resolved)
+        found_any = True
+        print(f"  - Aider repo chat history: {hist}", file=out)
+
     if not found_any:
         print("  (none of the default agent trace paths were found)", file=out)
     print(
+        "\nNote: Aider saves `.aider.chat.history.md` inside individual git repositories,\n"
+        "and Cursor stores per-workspace transcripts under its `workspaceStorage` directory.\n"
         "\nCopy ONLY the sessions/repos you want to donate into a staging folder (e.g. ./inkling-export),\n"
         "then run:\n"
         "  python3 cli/cfd_pack.py ./inkling-export --dry-run\n"

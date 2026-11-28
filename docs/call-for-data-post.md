@@ -2,7 +2,9 @@
 
 We're putting out a community **Call for Data** to the local AI, GPU kernel, and inference hacking scene!
 
-We're building a curated post-training dataset to turn **Inkling 2 Mini** into a badass **kernel and inference writing agent**—one that actually understands iterative CUDA/Triton/HIP/C++/Rust kernel engineering, profiling loops, memory coalescing, quantization, and inference engine debugging from end to end.
+We're building a private post-training dataset to turn **Inkling 2 Mini** (and future kernel/inference coding-agent model iterations) into a badass **kernel and inference writing agent**—one that actually understands iterative CUDA/Triton/HIP/C++/Rust kernel engineering, profiling loops, memory coalescing, quantization, and inference engine debugging from end to end.
+
+**Release & credit policy:** Resulting trained model weights are intended for **open-weight release**, while your uploaded raw and sanitized datasets stay **strictly private** (training-only, never redistributed publicly). Optional public credit by handle is available via opt-in on the upload form.
 
 ---
 
@@ -55,8 +57,8 @@ By default, the CLI automatically skips private key files (`id_rsa`, `id_ed25519
 
 1. Open the upload portal: **`https://callfordata.iammrduncan.com`**
 2. Complete the short pre-upload secrets hygiene checklist, enter your handle & email, read and check the consent box, and pass Cloudflare Turnstile.
-3. Drop your scrubbed `.tar.gz` file (supports single-PUT and resumable multipart uploads up to **10 GiB** directly to our private Cloudflare R2 bucket).
-4. **Save your Submission ID receipt** (copy it or click **Download Receipt (.json)**).
+3. Drop your scrubbed archive (`.tar.gz`, `.tgz`, `.zip`, `.tar`, `.tar.zst`, `.tar.xz`, or `.jsonl`, up to **10 GiB**, single-PUT or resumable multipart directly to our private Cloudflare R2 bucket).
+4. **Save your Submission ID receipt immediately** (copy it or click **Download Receipt (.json)**—no automated email receipt is sent).
 
 ---
 

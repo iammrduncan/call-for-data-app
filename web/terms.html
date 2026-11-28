@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Submission Terms — Call for Data (Inkling 2 Mini)</title>
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="canonical" href="https://callfordata.iammrduncan.com/terms" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <a href="/" class="site-name">callfordata.iammrduncan.com</a>
+        <nav class="nav" aria-label="Links">
+          <a href="/">Upload Portal</a>
+          <a href="/privacy">Privacy</a>
+          <a href="https://discord.gg/3Qs2uejUf9" target="_blank" rel="noopener noreferrer">Discord</a>
+          <a href="https://github.com/iammrduncan/call-for-data-app" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </header>
+
+      <article class="legal-doc">
+        <h1>Submission Terms</h1>
+        <p class="muted mono">Consent version: 2026-11-v2 · callfordata.iammrduncan.com</p>
+
+        <h2>1. Permitted use &amp; training scope</h2>
+        <p>
+          By submitting an archive, you grant permission to store, sanitize, filter, transform, and
+          use your submission to build private training datasets for post-training
+          <strong>Inkling 2 Mini and future kernel/inference coding-agent model iterations</strong>
+          (including evaluating and post-training alternative model architectures for kernel and
+          inference engineering).
+        </p>
+
+        <h2>2. Open-weight model release vs. private datasets</h2>
+        <ul class="bullet-list">
+          <li><strong>Models:</strong> Resulting trained model weights are intended to be released publicly as open-weight models.</li>
+          <li><strong>Datasets:</strong> Your uploaded raw archives and sanitized training derivatives stay <strong>private (training-only)</strong> and will not be redistributed or published as a public dataset.</li>
+          <li><strong>Contributor credit:</strong> Optional—your handle will only appear in public acknowledgments or model cards if you opt in via the form checkbox.</li>
+        </ul>
+
+        <h2>3. Contributor responsibilities</h2>
+        <ul class="bullet-list">
+          <li>You confirm you have the right and authority to submit the files and are not uploading confidential employer code, third-party proprietary data without permission, or illegal content.</li>
+          <li>You confirm you have scrubbed API keys, auth tokens, private keys, and <code>.env</code> secrets locally (for example using <code>cli/cfd_pack.py --dry-run</code>) before uploading.</li>
+          <li>Accepted formats: <code>.tar.gz</code>, <code>.tgz</code>, <code>.zip</code>, <code>.tar</code>, <code>.tar.zst</code>, <code>.tar.xz</code>, and <code>.jsonl</code>, up to <strong>10 GiB</strong> per upload.</li>
+        </ul>
+
+        <h2>4. Receipts &amp; deletion boundaries</h2>
+        <p>
+          No automated email receipt is sent. Save or download your Submission ID receipt right
+          after upload completes. You may request deletion of your raw files at any time by emailing
+          <a href="mailto:shannon@iammrduncan.com">shannon@iammrduncan.com</a> from your registered
+          email with your Submission ID. Raw files under <code>submissions/&lt;id&gt;/</code> will
+          be permanently deleted from R2 and excluded from future dataset builds. Data already
+          incorporated into a trained model checkpoint cannot be retroactively removed from that
+          checkpoint.
+        </p>
+
+        <p><a href="/">&larr; Back to upload portal</a></p>
+      </article>
+    </div>
+  </body>
+</html>

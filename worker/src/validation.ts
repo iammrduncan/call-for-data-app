@@ -1,4 +1,4 @@
-import { MAX_MULTIPART_PARTS } from './config.js';
+import { ALLOWED_UPLOAD_EXTENSIONS, MAX_MULTIPART_PARTS } from './config.js';
 import type { AppConfig, CompletedPartInput } from './types.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -6,11 +6,20 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export interface ValidatedCreateSubmission {
   handle: string;
   email: string;
+  creditOptIn: boolean;
   notes: string | null;
   filename: string;
   sizeBytes: number;
   consentVersion: string;
   turnstileToken: string;
+}
+
+export function isAllowedUploadFilename(
+  filename: string,
+  allowedExtensions: readonly string[] = ALLOWED_UPLOAD_EXTENSIONS,
+): boolean {
+  const lower = filename.toLowerCase();
+  return allowedExtensions.some((ext) => lower.endsWith(ext) && lower.length > ext.length);
 }
 
 export type ValidationResult<T> =
@@ -121,6 +130,15 @@ export function validateCreateSubmissionInput(
       error: 'filename is invalid after sanitization.',
     };
   }
+  if (!isAllowedUploadFilename(filename, config.allowedExtensions)) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Unsupported file type. Allowed archive/trace formats: ${config.allowedExtensions.join(', ')} (.tar.gz recommended).`,
+    };
+  }
+
+  const creditOptIn = input.creditOptIn === true;
 
   const sizeBytes = input.sizeBytes;
   if (
@@ -160,6 +178,7 @@ export function validateCreateSubmissionInput(
     value: {
       handle,
       email,
+      creditOptIn,
       notes,
       filename,
       sizeBytes,

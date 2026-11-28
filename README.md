@@ -14,7 +14,9 @@ The collected data will be cleaned, curated, and transformed into post-training 
 Post-training a strong kernel and inference engineering agent requires real-world, end-to-end coding agent trajectories: multi-step debugging sessions, CUDA/Triton/C++/Rust kernel iterations, profiling loops, inference engine hacks, and associated repositories.
 
 Hosting a public call for data comes with real operational requirements:
-- **Multi-GB uploads** (large tarballs of traces and repos, up to 5–10 GB per submission)
+- **Multi-GB uploads** (large archives of traces and repos, up to **10 GiB** per submission; accepted formats: `.tar.gz`, `.tgz`, `.zip`, `.tar`, `.tar.zst`, `.tar.xz`, `.jsonl`)
+- **Open-weight models, private dataset:** Trained model weights are intended to be released publicly as open-weight models, while uploaded raw and sanitized datasets stay strictly private (training-only, never redistributed). Optional public credit by handle is opt-in on the form.
+- **No automated email receipts:** Save or download your `.json` Submission ID receipt immediately upon completion.
 - **Zero credential exposure** (contributors never receive R2 keys or bucket access)
 - **Submission tracking & deletion rights** (every upload is tied to a unique Submission ID so contributors can request deletion later)
 - **Secrets safety** (Claude Code traces routinely contain API keys, auth tokens, and private code that must be scrubbed before upload)

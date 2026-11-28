@@ -22,15 +22,18 @@ describe('Security invariants: zero-download surface & adversarial hardening', (
   function createSecEnv(overrides: Partial<Env> = {}) {
     db = new MockD1Database();
     const bucket = new MockR2Bucket();
+    const seenAssetPaths: string[] = [];
     const env: Env = {
       DB: db as unknown as D1Database,
       BUCKET: bucket as unknown as R2Bucket,
       ASSETS: {
-        fetch: async () =>
-          new Response('<!doctype html><html><body>ok</body></html>', {
+        fetch: async (r: Request) => {
+          seenAssetPaths.push(new URL(r.url).pathname);
+          return new Response('<!doctype html><html><body>ok</body></html>', {
             status: 200,
             headers: { 'content-type': 'text/html; charset=utf-8' },
-          }),
+          });
+        },
       } as unknown as Fetcher,
       ENVIRONMENT: 'production',
       R2_BUCKET_NAME: 'call-for-data-raw',
@@ -77,6 +80,7 @@ describe('Security invariants: zero-download surface & adversarial hardening', (
       bucket,
       env,
       req,
+      seenAssetPaths,
       setNow: (d: Date) => {
         now = d;
       },
@@ -329,5 +333,13 @@ describe('Security invariants: zero-download surface & adversarial hardening', (
     expect(htmlRes.headers.get('strict-transport-security')).toContain('max-age=31536000');
     expect(htmlRes.headers.get('x-frame-options')).toBe('DENY');
     expect(htmlRes.headers.get('x-content-type-options')).toBe('nosniff');
+
+    // /privacy and /terms cleanly resolve to privacy.html and terms.html with strict headers
+    const privRes = await req('/privacy');
+    const termsRes = await req('/terms/');
+    expect(privRes.status).toBe(200);
+    expect(termsRes.status).toBe(200);
+    expect(privRes.headers.get('content-security-policy')).toBe(PORTAL_CSP);
+    expect(termsRes.headers.get('content-security-policy')).toBe(PORTAL_CSP);
   });
 });

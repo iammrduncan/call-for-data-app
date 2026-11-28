@@ -80,6 +80,22 @@ describe('web form validation & helpers', () => {
       ),
     ).toMatch(/exceeds/i);
 
+    expect(
+      validateSubmissionForm(
+        validForm(),
+        { name: 'video.mp4', size: 1024 },
+        TEST_CONFIG,
+      ),
+    ).toMatch(/Unsupported file type/i);
+
+    expect(
+      validateSubmissionForm(
+        validForm(),
+        { name: 'session.jsonl', size: 1024 },
+        TEST_CONFIG,
+      ),
+    ).toBeNull();
+
     expect(validateSubmissionForm(validForm(), file, TEST_CONFIG)).toBeNull();
   });
 

@@ -263,7 +263,10 @@ describe('Call for Data Worker API', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(
-          validSubmissionPayload({ filename: '../../etc/my traces (1).tar.gz' }),
+          validSubmissionPayload({
+            filename: '../../etc/my traces (1).tar.gz',
+            creditOptIn: true,
+          }),
         ),
       });
       expect(traversal.status).toBe(201);
@@ -271,6 +274,27 @@ describe('Call for Data Worker API', () => {
       expect(created.r2Key).toBe(
         `submissions/${created.submissionId}/my_traces_1_.tar.gz`,
       );
+
+      // Verify disallowed file extensions are rejected with 400
+      for (const badName of ['malware.exe', 'movie.mp4', 'photo.png', 'disk.iso', '.tar.gz']) {
+        const badExtRes = await h.request('/api/submissions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(validSubmissionPayload({ filename: badName })),
+        });
+        expect(badExtRes.status).toBe(400);
+      }
+
+      // Verify creditOptIn is persisted in D1 and surfaced on /receipt
+      const receiptRes = await h.request(
+        `/api/submissions/${created.submissionId}/receipt`,
+        { headers: { authorization: `Bearer ${created.uploadToken}` } },
+      );
+      expect(receiptRes.status).toBe(200);
+      const receiptBody = (await receiptRes.json()) as {
+        receipt: { creditOptIn: boolean };
+      };
+      expect(receiptBody.receipt.creditOptIn).toBe(true);
     });
 
     it('enforces the 10 GiB per-upload size cap (accepts exact 10 GiB, rejects 10 GiB + 1 byte)', async () => {

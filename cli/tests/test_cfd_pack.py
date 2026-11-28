@@ -431,6 +431,31 @@ class TestScrubberAndPackager(unittest.TestCase):
         self.assertEqual(rc_list, 0)
         self.assertIn("Detected local coding-agent trace directories", buf.getvalue())
 
+    def test_list_agent_dirs_detects_cursor_and_aider_locations(self) -> None:
+        fake_home = self.root / "agent_home"
+        cursor_ws = fake_home / ".config" / "Cursor" / "User" / "workspaceStorage"
+        cursor_ws.mkdir(parents=True)
+        (fake_home / ".codex" / "sessions").mkdir(parents=True)
+        (fake_home / ".aider.chat.history.md").write_text("# aider global\n", encoding="utf-8")
+
+        repo_with_aider = fake_home / "github" / "triton-ops"
+        repo_with_aider.mkdir(parents=True)
+        (repo_with_aider / ".aider.chat.history.md").write_text("# aider repo\n", encoding="utf-8")
+
+        buf = io.StringIO()
+        rc = cfd_pack.list_detected_agent_dirs(
+            buf,
+            home=fake_home,
+            search_roots=[fake_home / "github"],
+        )
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("Cursor workspace storage (Linux)", out)
+        self.assertIn("Codex CLI sessions", out)
+        self.assertIn("Aider global chat history", out)
+        self.assertIn("Aider repo chat history", out)
+        self.assertIn(str(repo_with_aider / ".aider.chat.history.md"), out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,7 @@ import {
   uploadSubmission,
   type PutBlobFn,
 } from '../../web/src/uploader.js';
+import { DEFAULT_CONSENT_VERSION } from '../src/config.js';
 import { createHandler } from '../src/index.js';
 import { TURNSTILE_VERIFY_URL } from '../src/turnstile.js';
 import type { Env } from '../src/types.js';
@@ -48,7 +49,7 @@ describe('End-to-end web uploader <-> Worker API <-> SQLite D1 <-> R2 integratio
       MULTIPART_THRESHOLD_BYTES: String(5 * 1024 * 1024),
       PART_SIZE_BYTES: String(5 * 1024 * 1024),
       PRESIGN_TTL_SECONDS: '3600',
-      CONSENT_VERSION: '2026-11-v1',
+      CONSENT_VERSION: DEFAULT_CONSENT_VERSION,
     };
 
     const handler = createHandler({
@@ -122,6 +123,7 @@ describe('End-to-end web uploader <-> Worker API <-> SQLite D1 <-> R2 integratio
       form: {
         handle: 'e2e_single_dev',
         email: 'single@example.com',
+        creditOptIn: true,
         notes: 'Small Triton trace',
         secretsScrubbedChecked: true,
         filesReviewedChecked: true,
@@ -135,6 +137,7 @@ describe('End-to-end web uploader <-> Worker API <-> SQLite D1 <-> R2 integratio
 
     expect(receipt.status).toBe('completed');
     expect(receipt.uploadMode).toBe('single');
+    expect(receipt.creditOptIn).toBe(true);
     expect(receipt.uploadedSizeBytes).toBe(64 * 1024);
     expect(bucket.objects.has(`${receipt.r2Prefix}triton-small.tar.gz`)).toBe(true);
 

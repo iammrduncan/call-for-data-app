@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Call for Data (Inkling 2 Mini)</title>
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="canonical" href="https://callfordata.iammrduncan.com/privacy" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <a href="/" class="site-name">callfordata.iammrduncan.com</a>
+        <nav class="nav" aria-label="Links">
+          <a href="/">Upload Portal</a>
+          <a href="/terms">Terms</a>
+          <a href="https://discord.gg/3Qs2uejUf9" target="_blank" rel="noopener noreferrer">Discord</a>
+          <a href="https://github.com/iammrduncan/call-for-data-app" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </header>
+
+      <article class="legal-doc">
+        <h1>Privacy Policy</h1>
+        <p class="muted mono">Effective version: 2026-11-v2 · callfordata.iammrduncan.com</p>
+
+        <h2>1. What we collect</h2>
+        <ul class="bullet-list">
+          <li><strong>Submission metadata (Cloudflare D1):</strong> Your handle, email address, optional public credit preference, optional archive notes, filename, declared/uploaded byte size, consent version + UTC timestamp, R2 object prefix/ETag, and an HMAC-SHA256 hash of your IP address used solely for hourly rate limiting (we do not store raw IP addresses).</li>
+          <li><strong>Uploaded archives (Cloudflare R2):</strong> The archive file you choose to upload (<code>.tar.gz</code>, <code>.tgz</code>, <code>.zip</code>, <code>.tar</code>, <code>.tar.zst</code>, <code>.tar.xz</code>, or <code>.jsonl</code>) stored under <code>submissions/&lt;submission_id&gt;/</code> in a strictly private R2 bucket.</li>
+          <li><strong>Bot verification:</strong> Cloudflare Turnstile processes verification challenges on submission creation.</li>
+        </ul>
+
+        <h2>2. How your data is stored &amp; protected</h2>
+        <ul class="bullet-list">
+          <li><strong>Write-only portal:</strong> The Cloudflare Worker has zero download routes and zero <code>BUCKET.get()</code> calls. Bucket CORS allows <code>PUT</code> only and public <code>r2.dev</code> access is disabled.</li>
+          <li><strong>Datasets stay private:</strong> Your raw and sanitized uploads are strictly training-only and will <strong>never</strong> be redistributed or published as a public dataset.</li>
+          <li><strong>Open-source 3-stage offline sanitization:</strong> Before training, uploads pass through (1) static deterministic secret &amp; PII redaction, (2) fast decision triage (Clef Flash), and (3) surgical span redaction (Inkling 2 Mini) with fail-closed quarantine. Full code and prompts are public in <a href="https://github.com/iammrduncan/call-for-data-app/tree/main/sanitizer" target="_blank" rel="noopener noreferrer">sanitizer/</a>.</li>
+        </ul>
+
+        <h2>3. Contributor credit &amp; email</h2>
+        <p>
+          Your email address is never published and is used solely to verify future deletion
+          requests. <strong>No automated email receipt is sent</strong>—save or download your
+          Submission ID receipt immediately after uploading. Your handle is only credited publicly
+          (e.g., on model cards or acknowledgments) if you explicitly check the optional credit
+          opt-in box on the form.
+        </p>
+
+        <h2>4. Deletion requests</h2>
+        <p>
+          To delete your raw uploaded submission at any time, email
+          <a href="mailto:shannon@iammrduncan.com">shannon@iammrduncan.com</a> from the same email
+          address you registered with and include your Submission ID. We will permanently delete all
+          objects under <code>submissions/&lt;id&gt;/</code> in R2, mark the D1 record
+          <code>deleted</code>, and exclude it from all future training runs. Once data has already
+          been incorporated into a trained model checkpoint, it cannot be retroactively removed from
+          that checkpoint.
+        </p>
+
+        <p><a href="/">&larr; Back to upload portal</a></p>
+      </article>
+    </div>
+  </body>
+</html>

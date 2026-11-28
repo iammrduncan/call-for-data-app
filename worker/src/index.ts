@@ -287,6 +287,7 @@ function buildReceipt(
     submissionId: submission.id,
     handle: submission.handle,
     email: submission.email,
+    creditOptIn: Boolean(submission.credit_opt_in),
     filename: submission.filename,
     declaredSizeBytes: submission.declared_size_bytes,
     uploadedSizeBytes: submission.uploaded_size_bytes,
@@ -338,6 +339,7 @@ export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env
             multipartThresholdBytes: config.multipartThresholdBytes,
             partSizeBytes: config.partSizeBytes,
             presignTtlSeconds: config.presignTtlSeconds,
+            allowedExtensions: config.allowedExtensions,
             consentVersion: config.consentVersion,
             consentText: config.consentText,
             contactEmail: config.contactEmail,
@@ -439,6 +441,7 @@ export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env
               id: submissionId,
               handle: validated.value.handle,
               email: validated.value.email,
+              credit_opt_in: validated.value.creditOptIn ? 1 : 0,
               consent_version: validated.value.consentVersion,
               consent_accepted_at: nowIso,
               notes: validated.value.notes,
@@ -494,6 +497,7 @@ export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env
             id: submissionId,
             handle: validated.value.handle,
             email: validated.value.email,
+            credit_opt_in: validated.value.creditOptIn ? 1 : 0,
             consent_version: validated.value.consentVersion,
             consent_accepted_at: nowIso,
             notes: validated.value.notes,
@@ -854,7 +858,17 @@ export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env
         }
 
         if (env.ASSETS) {
-          const assetRes = await env.ASSETS.fetch(request);
+          let assetRequest = request;
+          if (pathname === '/privacy' || pathname === '/privacy/') {
+            const rewritten = new URL(request.url);
+            rewritten.pathname = '/privacy.html';
+            assetRequest = new Request(rewritten.toString(), request);
+          } else if (pathname === '/terms' || pathname === '/terms/') {
+            const rewritten = new URL(request.url);
+            rewritten.pathname = '/terms.html';
+            assetRequest = new Request(rewritten.toString(), request);
+          }
+          const assetRes = await env.ASSETS.fetch(assetRequest);
           return attachAssetSecurityHeaders(assetRes);
         }
 
