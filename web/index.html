@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Call for Data — Inkling 2 Mini | callfordata.iammrduncan.com</title>
+    <title>Call for Data — Inkling 2 Mini</title>
     <meta
       name="description"
-      content="Community Call for Data to post-train Inkling 2 Mini into a kernel and inference writing agent. Scrub locally, upload directly to private write-only Cloudflare R2, and keep your Submission ID receipt."
+      content="Donate scrubbed Claude Code traces and kernel/inference repos to post-train Inkling 2 Mini. Write-only private R2 uploads up to 10 GiB with Submission ID receipts."
     />
-    <meta name="theme-color" content="#0ea5e9" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://callfordata.iammrduncan.com/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
@@ -52,17 +52,13 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <div id="app" class="container">
-      <nav class="topbar" aria-label="Primary navigation">
-        <div class="brand">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span class="mono">callfordata.iammrduncan.com</span>
-        </div>
-        <div class="nav-links">
-          <a href="#mission">Mission</a>
-          <a href="#security">Security &amp; Sanitizer</a>
-          <a href="#scrub-locally">Scrub Locally</a>
-          <a href="#upload-section" class="nav-cta">Upload Data</a>
+    <div id="app" class="page">
+      <header class="topbar">
+        <span class="site-name">callfordata.iammrduncan.com</span>
+        <nav class="nav" aria-label="Links">
+          <a href="#scrub">Scrub</a>
+          <a href="#upload-section">Upload</a>
+          <a href="#privacy">Privacy</a>
           <a
             href="https://github.com/iammrduncan/call-for-data-app"
             target="_blank"
@@ -70,224 +66,116 @@
           >
             GitHub
           </a>
-        </div>
-      </nav>
-
-      <header class="hero" id="mission">
-        <div class="badge">OPEN-SOURCE CALL FOR DATA · APACHE 2.0</div>
-        <h1>Help Post-Train Inkling 2 Mini into a Badass Kernel &amp; Inference Writing Agent</h1>
-        <p class="subtitle">
-          We're collecting real-world coding-agent trajectories—Claude Code traces, debugging
-          sessions, and kernel/inference repos—from the local AI scene to build post-training data
-          for <strong>Inkling 2 Mini</strong>. Everything is architected as a
-          <strong>write-only dropbox</strong> into a private Cloudflare R2 bucket, backed by an
-          open-source 3-stage sanitizer so you can inspect every line of code we run on your data.
-        </p>
-        <div class="hero-actions">
-          <a href="#scrub-locally" class="btn btn-primary">1. Scrub Locally First</a>
-          <a href="#upload-section" class="btn btn-secondary">2. Go to Upload Form</a>
-          <a
-            href="https://github.com/iammrduncan/call-for-data-app"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn btn-secondary"
-          >
-            Inspect Source Code
-          </a>
-        </div>
-
-        <div class="highlights-grid">
-          <article class="mini-card">
-            <h3>What We're Looking For</h3>
-            <p>
-              <code>~/.claude/projects</code> JSONL traces, multi-step compiler &amp; profiler
-              fixing loops, CUDA / Triton / CUTLASS / HIP / C++ / Rust kernels, and vLLM / SGLang /
-              llama.cpp inference engineering sessions and repos.
-            </p>
-          </article>
-          <article class="mini-card">
-            <h3>Write-Only Private R2</h3>
-            <p>
-              Uploads stream directly to a private Cloudflare R2 bucket via 1-hour presigned
-              <code>PUT</code> URLs (up to <strong>10 GiB</strong> via multipart). Zero public
-              access, zero download routes, zero <code>BUCKET.get()</code> calls in the Worker.
-            </p>
-          </article>
-          <article class="mini-card">
-            <h3>Receipts &amp; Deletion Rights</h3>
-            <p>
-              Every upload gets a tracked <strong>Submission ID</strong> in Cloudflare D1. Email us
-              later from the same address to purge <code>submissions/&lt;id&gt;/</code> from R2
-              (already-trained model checkpoints cannot be un-baked).
-            </p>
-          </article>
-        </div>
+        </nav>
       </header>
 
-      <section class="card" id="security" aria-labelledby="security-heading">
-        <div class="card-header">
-          <h2 id="security-heading">Security First &amp; Transparent 3-Stage Sanitization</h2>
-          <span class="pill pill-success">100% Auditable in Repo</span>
-        </div>
-        <p class="muted-copy">
-          Nobody should have to trust a black box with coding-agent traces. Every layer—from your
-          machine to R2 ingest to offline sanitization—is open source under Apache 2.0:
+      <section class="intro">
+        <h1>Call for Data: Inkling 2 Mini</h1>
+        <p class="lead">
+          We're collecting Claude Code traces, coding-agent sessions, and GPU kernel or inference
+          repositories from the local AI community to post-train <strong>Inkling 2 Mini</strong>
+          into a stronger kernel and inference engineering agent.
         </p>
-
-        <div class="stages-grid">
-          <div class="stage-item">
-            <div class="stage-num">Layer 0 · Your Machine</div>
-            <h3>Zero-Download Portal &amp; Local Scrubber</h3>
-            <p>
-              Run <code>cli/cfd_pack.py --dry-run</code> locally before anything leaves your box.
-              Portal uploads go to a private R2 bucket with <code>PUT</code>-only CORS and no
-              download endpoints anywhere in the Worker.
-            </p>
-          </div>
-          <div class="stage-item">
-            <div class="stage-num">Stage 1 · Static Checks</div>
-            <h3>Deterministic Secrets &amp; PII</h3>
-            <p>
-              Scrubs provider API keys (Anthropic, OpenAI, GitHub, AWS, GCP, HF, Cloudflare), PEM
-              keys, JWTs, <code>.env</code> values, emails, Luhn-verified cards, private RFC1918
-              IPs, internal hostnames, and home paths.
-            </p>
-          </div>
-          <div class="stage-item">
-            <div class="stage-num">Stage 2 · Fast Decision Model</div>
-            <h3>Clef Flash Triage</h3>
-            <p>
-              Fast classifier triages every chunk into <code>CLEAN</code>,
-              <code>NEEDS_REDACTION</code>, or <code>QUARANTINE</code> to catch semantic sensitive
-              content (company names, internal codenames, customer data) regexes can miss.
-            </p>
-          </div>
-          <div class="stage-item">
-            <div class="stage-num">Stage 3 · Small Scrubbing Model</div>
-            <h3>Inkling 2 Mini Surgical Scrub</h3>
-            <p>
-              Identifies exact verbatim sensitive spans without rewriting code, re-verifies valid
-              <code>.jsonl</code> syntax, and <strong>fails closed to quarantine</strong> on any
-              error or ambiguity.
-            </p>
-          </div>
-        </div>
-
-        <p class="hint">
-          Inspect exact prompts and code in
-          <a
-            href="https://github.com/iammrduncan/call-for-data-app/tree/main/sanitizer"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            github.com/iammrduncan/call-for-data-app/sanitizer
-          </a>
-          and our zero-download security tests in
-          <a
-            href="https://github.com/iammrduncan/call-for-data-app/blob/main/worker/test/security.test.ts"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            worker/test/security.test.ts
-          </a>.
+        <p class="lead-sub">
+          Looking especially for real debugging trajectories: CUDA, Triton, CUTLASS, HIP, C++/Rust
+          kernels, profiling loops, and vLLM / SGLang / llama.cpp work.
         </p>
       </section>
 
-      <section class="card cli-banner" id="scrub-locally" aria-labelledby="cli-heading">
-        <div class="card-header">
-          <h2 id="cli-heading">Step 1 — Scrub Secrets &amp; Package Locally First</h2>
-          <span class="pill pill-warn">Strongly Recommended</span>
-        </div>
-        <p>
-          Claude Code traces frequently contain API keys, bearer tokens, <code>.env</code> values,
-          and private code. Run our zero-dependency Python 3 CLI first—it never modifies your
-          original files, prints a line-number-only audit report (never raw secrets), skips SSH/PEM
-          keys and binary weights, and writes a <code>0600</code>-permission <code>.tar.gz</code>:
-        </p>
+      <hr class="divider" />
 
-        <div class="code-wrap">
-          <div class="code-toolbar">
-            <span class="mono small">Local Scrub &amp; Pack Commands (Python 3.10+, zero dependencies)</span>
-            <button type="button" id="copy-cli-btn" class="btn btn-secondary btn-sm">
-              Copy Commands
-            </button>
+      <section class="step" id="scrub" aria-labelledby="step1-title">
+        <div class="step-head">
+          <span class="step-num">1</span>
+          <div>
+            <h2 id="step1-title">Scrub secrets &amp; pack locally</h2>
+            <p class="step-desc">
+              Traces often contain API keys, tokens, and <code>.env</code> secrets. Run our
+              zero-dependency Python script first—it never edits your original files, prints a
+              line-number summary without raw secrets, skips SSH/PEM keys and weights, and writes a
+              clean <code>.tar.gz</code>.
+            </p>
           </div>
-          <pre class="code-block"><code id="cli-commands">git clone https://github.com/iammrduncan/call-for-data-app.git
+        </div>
+
+        <div class="code-box">
+          <div class="code-bar">
+            <span class="mono">Python 3.10+ · zero dependencies</span>
+            <button type="button" id="copy-cli-btn" class="btn-text">Copy</button>
+          </div>
+          <pre><code id="cli-commands">git clone https://github.com/iammrduncan/call-for-data-app.git
 cd call-for-data-app
 
-# 1. Dry-run first: see included files &amp; redacted secret categories (writes nothing)
+# Inspect what gets included and redacted (writes nothing)
 python3 cli/cfd_pack.py --dry-run
 
-# 2. Build a scrubbed archive of ~/.claude/projects (+ optional repos/folders)
-python3 cli/cfd_pack.py \
-  --include ~/work/my-cuda-kernels \
-  --anonymize-home \
-  --output inkling-traces.tar.gz</code></pre>
+# Bundle ~/.claude/projects (+ optional repos via --include)
+python3 cli/cfd_pack.py --include ~/work/my-kernels --anonymize-home --output traces.tar.gz</code></pre>
         </div>
 
-        <ul class="cli-notes">
-          <li>
-            <strong>Only want specific folders?</strong> Add <code>--no-default-claude</code> and
-            repeat <code>--include &lt;path&gt;</code>.
-          </li>
-          <li>
-            <strong>Prefer dropping <code>.env</code> files completely?</strong> Pass
-            <code>--exclude-env</code> (by default all <code>.env*</code> values are replaced with
-            <code>[REDACTED:ENV_SECRET]</code>).
-          </li>
-          <li>
-            <strong>Want a full machine-readable audit before uploading?</strong> Add
-            <code>--report-json audit.json</code>.
-          </li>
-        </ul>
+        <p class="note">
+          Use <code>--no-default-claude</code> to pack only <code>--include</code> paths, or
+          <code>--exclude-env</code> to omit <code>.env*</code> files completely.
+        </p>
       </section>
 
-      <div id="config-error" class="alert alert-error hidden" role="alert"></div>
-      <div id="dev-banner" class="alert alert-info hidden" role="status">
-        Local development mode active: Turnstile verification is bypassed by Worker config.
+      <hr class="divider" />
+
+      <div id="config-error" class="notice notice-error hidden" role="alert"></div>
+      <div id="dev-banner" class="notice notice-info hidden" role="status">
+        Local dev mode: Turnstile verification is bypassed.
       </div>
 
-      <main id="upload-section" class="card">
-        <div class="card-header">
-          <h2>Step 2 — Submit &amp; Upload Your Scrubbed Archive</h2>
-          <span id="limit-pill" class="pill">Max 10 GiB per upload</span>
+      <main class="step" id="upload-section">
+        <div class="step-head">
+          <span class="step-num">2</span>
+          <div class="step-head-row">
+            <div>
+              <h2>Upload your archive</h2>
+              <p class="step-desc">
+                Uploads go straight from your browser to a private Cloudflare R2 bucket via
+                short-lived presigned links. Large files upload automatically in chunks.
+              </p>
+            </div>
+            <span id="limit-pill" class="meta-tag">Max 10 GiB</span>
+          </div>
         </div>
 
-        <form id="submission-form" novalidate>
-          <fieldset class="checklist-box">
-            <legend>Pre-Upload Secrets Hygiene Checklist (Required)</legend>
-            <label class="checkbox-row">
+        <form id="submission-form" class="form" novalidate>
+          <fieldset class="check-group">
+            <legend>Before uploading</legend>
+            <label class="check-item">
               <input type="checkbox" id="check-scrubbed" required />
               <span>
-                I have scrubbed API keys, tokens, SSH/PEM private keys, and <code>.env</code>
-                secrets (for example using <code>python3 cli/cfd_pack.py --dry-run</code>).
+                I scrubbed API keys, tokens, private keys, and <code>.env</code> secrets (e.g. with
+                <code>cli/cfd_pack.py</code>).
               </span>
             </label>
-            <label class="checkbox-row">
+            <label class="check-item">
               <input type="checkbox" id="check-reviewed" required />
               <span>
-                I reviewed the files in this archive and confirmed it does not include confidential
-                employer code or third-party data I do not have permission to share.
+                I have permission to share these files and reviewed them for private or confidential
+                code.
               </span>
             </label>
           </fieldset>
 
-          <div class="form-grid">
+          <div class="row-2">
             <div class="field">
-              <label for="handle">Handle / Display Name <span class="req">*</span></label>
+              <label for="handle">Handle <span class="req">*</span></label>
               <input
                 id="handle"
                 name="handle"
                 type="text"
                 maxlength="80"
-                placeholder="@cuda_wizard or github handle"
+                placeholder="@handle or name"
                 autocomplete="nickname"
                 required
               />
             </div>
 
             <div class="field">
-              <label for="email">Email Address <span class="req">*</span></label>
+              <label for="email">Email <span class="req">*</span></label>
               <input
                 id="email"
                 name="email"
@@ -297,25 +185,23 @@ python3 cli/cfd_pack.py \
                 autocomplete="email"
                 required
               />
-              <small class="hint">
-                Used only to verify future deletion requests tied to your Submission ID.
-              </small>
+              <small class="hint">Used only to verify deletion requests.</small>
             </div>
           </div>
 
           <div class="field">
-            <label for="notes">What's in this archive? (Optional)</label>
+            <label for="notes">Notes <span class="opt">(optional)</span></label>
             <textarea
               id="notes"
               name="notes"
-              rows="3"
+              rows="2"
               maxlength="2000"
-              placeholder="e.g. ~180 Claude Code sessions writing Triton attention kernels, FP8 GEMMs, and vLLM profiling traces"
+              placeholder="Briefly describe what's inside (e.g., Triton kernels, CUDA debugging traces)"
             ></textarea>
           </div>
 
           <div class="field">
-            <label for="file-input">Archive File <span class="req">*</span></label>
+            <label for="file-input">Archive file <span class="req">*</span></label>
             <div
               id="dropzone"
               class="dropzone"
@@ -325,122 +211,160 @@ python3 cli/cfd_pack.py \
             >
               <input id="file-input" type="file" class="sr-only" />
               <div id="dropzone-empty">
-                <strong>Drop your <code>.tar.gz</code> archive here</strong> or click to browse
-                <p class="hint" id="dropzone-hint">
-                  Large multi-GB files automatically use resumable multipart uploads straight to R2.
-                </p>
+                <span class="drop-title">Drop your <code>.tar.gz</code> here or click to choose</span>
+                <span class="hint" id="dropzone-hint">Up to 10 GiB · multipart resumable upload</span>
               </div>
               <div id="dropzone-selected" class="hidden">
-                <div class="file-meta">
+                <div class="file-line">
                   <strong id="selected-filename"></strong>
                   <span id="selected-filesize" class="mono"></span>
                 </div>
-                <div class="file-submeta">
-                  <span id="selected-mode" class="pill"></span>
-                  <button type="button" id="clear-file-btn" class="btn-link">Change file</button>
+                <div class="file-sub">
+                  <span id="selected-mode" class="meta-tag"></span>
+                  <button type="button" id="clear-file-btn" class="btn-text">Change file</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="consent-box">
-            <div class="consent-header">
-              <strong>Data Use &amp; Deletion Consent</strong>
-              <span id="consent-version-badge" class="mono small"></span>
+          <div class="consent">
+            <div class="consent-top">
+              <span class="consent-label">Consent &amp; deletion terms</span>
+              <span id="consent-version-badge" class="mono muted"></span>
             </div>
-            <p id="consent-text" class="consent-copy">Loading consent terms…</p>
-            <label class="checkbox-row consent-accept">
+            <p id="consent-text" class="consent-body">Loading terms…</p>
+            <label class="check-item">
               <input type="checkbox" id="consent-accepted" required />
               <span>
-                <strong>I have read and agree</strong> to the data use terms and understand that
-                data already incorporated into a trained model checkpoint cannot be retroactively
-                removed.
+                I agree to these terms, including that data already baked into a trained model
+                checkpoint cannot be removed from that checkpoint.
               </span>
             </label>
           </div>
 
           <div id="turnstile-wrapper" class="field">
-            <label>Bot Verification (Cloudflare Turnstile)</label>
+            <label>Verification</label>
             <div id="turnstile-container" class="turnstile-slot"></div>
           </div>
 
-          <div id="form-error" class="alert alert-error hidden" role="alert"></div>
+          <div id="form-error" class="notice notice-error hidden" role="alert"></div>
 
-          <div class="actions">
-            <button type="submit" id="submit-btn" class="btn btn-primary">
-              Start Secure Upload
-            </button>
+          <div class="form-actions">
+            <button type="submit" id="submit-btn" class="btn btn-primary">Upload archive</button>
           </div>
         </form>
       </main>
 
-      <section id="progress-section" class="card hidden" aria-live="polite">
-        <div class="card-header">
-          <h2>Uploading Directly to Private R2 Bucket…</h2>
-          <span id="progress-submission-id" class="mono pill"></span>
+      <section id="progress-section" class="step hidden" aria-live="polite">
+        <div class="step-head">
+          <span class="step-num">2</span>
+          <div class="step-head-row">
+            <h2>Uploading to R2…</h2>
+            <span id="progress-submission-id" class="mono meta-tag"></span>
+          </div>
         </div>
 
         <progress id="progress-bar" class="progress-native" max="100" value="0"></progress>
 
-        <div class="progress-stats">
-          <span id="progress-percent" class="mono strong">0%</span>
-          <span id="progress-bytes" class="mono">0 B / 0 B</span>
-          <span id="progress-speed" class="mono">—</span>
-          <span id="progress-eta" class="mono">ETA —</span>
+        <div class="progress-stats mono">
+          <strong id="progress-percent">0%</strong>
+          <span id="progress-bytes">0 B / 0 B</span>
+          <span id="progress-speed">—</span>
+          <span id="progress-eta">ETA —</span>
         </div>
 
         <p id="progress-status" class="hint">Initializing upload…</p>
 
-        <div class="actions">
-          <button type="button" id="abort-btn" class="btn btn-danger">
-            Cancel &amp; Abort Upload
-          </button>
+        <div class="form-actions">
+          <button type="button" id="abort-btn" class="btn btn-danger">Cancel upload</button>
         </div>
       </section>
 
-      <section id="receipt-section" class="card hidden" aria-live="polite">
-        <div class="card-header">
-          <h2>Upload Complete — Save Your Submission Receipt</h2>
-          <span class="pill pill-success">Completed</span>
+      <section id="receipt-section" class="step hidden" aria-live="polite">
+        <div class="step-head">
+          <span class="step-num step-num-done">✓</span>
+          <div>
+            <h2>Upload complete — save your receipt</h2>
+            <p class="step-desc">Keep this Submission ID in case you ever want your raw data deleted.</p>
+          </div>
         </div>
 
         <div class="receipt-id-box">
-          <span class="label">Submission ID</span>
+          <span class="receipt-label">Submission ID</span>
           <div class="receipt-id-row">
             <code id="receipt-id" class="receipt-id"></code>
             <button type="button" id="copy-id-btn" class="btn btn-secondary">Copy ID</button>
           </div>
         </div>
 
-        <dl class="receipt-grid" id="receipt-details"></dl>
+        <dl class="receipt-list" id="receipt-details"></dl>
 
-        <div class="alert alert-info">
-          <strong>Deletion Requests:</strong>
+        <div class="notice notice-info">
           <p id="receipt-deletion-instructions"></p>
         </div>
 
-        <div class="actions">
+        <div class="form-actions">
           <button type="button" id="download-receipt-btn" class="btn btn-primary">
-            Download Receipt (.json)
+            Download receipt (.json)
           </button>
           <button type="button" id="new-upload-btn" class="btn btn-secondary">
-            Submit Another Archive
+            Upload another file
           </button>
         </div>
       </section>
 
+      <hr class="divider" />
+
+      <section class="privacy" id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">How your data is protected &amp; sanitized</h2>
+        <dl class="facts">
+          <div>
+            <dt>Write-only storage</dt>
+            <dd>
+              Files upload directly to a private Cloudflare R2 bucket (<code>PUT</code>-only CORS,
+              no public access). The Worker has zero download routes and zero
+              <code>BUCKET.get()</code> calls—nobody can use this site to view or download anyone's
+              uploads.
+            </dd>
+          </div>
+          <div>
+            <dt>Open 3-stage offline sanitizer</dt>
+            <dd>
+              Before training, uploads pass through (1) static deterministic secret &amp; PII checks,
+              (2) fast decision triage with <strong>Clef Flash</strong>, and (3) surgical span
+              scrubbing with <strong>Inkling 2 Mini</strong> (fail-closed to quarantine). You can
+              audit the exact rules and prompts in
+              <a
+                href="https://github.com/iammrduncan/call-for-data-app/tree/main/sanitizer"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                sanitizer/
+              </a>.
+            </dd>
+          </div>
+          <div>
+            <dt>Deletion requests</dt>
+            <dd>
+              Every submission is logged in Cloudflare D1 under its Submission ID. Email
+              <a href="mailto:shannon@iammrduncan.com">shannon@iammrduncan.com</a> from your
+              registered address with your Submission ID to purge everything under
+              <code>submissions/&lt;id&gt;/</code> from R2 and exclude it from future training runs.
+              Data already trained into a checkpoint cannot be pulled back.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
       <footer class="footer">
-        <p>
-          <strong>callfordata.iammrduncan.com</strong> · Write-only private Cloudflare R2 ·
-          Cloudflare D1 deletion ledger · Open source under Apache 2.0 ·
-          <a
-            href="https://github.com/iammrduncan/call-for-data-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            github.com/iammrduncan/call-for-data-app
-          </a>
-        </p>
+        <span>Apache 2.0 · </span>
+        <a
+          href="https://github.com/iammrduncan/call-for-data-app"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          github.com/iammrduncan/call-for-data-app
+        </a>
       </footer>
     </div>
 

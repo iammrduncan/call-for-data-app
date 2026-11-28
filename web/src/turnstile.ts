@@ -72,7 +72,7 @@ export async function mountTurnstile(params: {
   params.container.replaceChildren();
   const widgetId = window.turnstile.render(params.container, {
     sitekey: params.siteKey,
-    theme: 'dark',
+    theme: 'light',
     callback: (token) => params.onToken(token),
     'expired-callback': () => params.onToken(''),
     'error-callback': () => {

@@ -104,18 +104,18 @@ function setSelectedFile(file: File | null) {
   if (config) {
     if (file.size > config.maxUploadBytes) {
       selectedModeEl.textContent = `Too large (max ${formatBytes(config.maxUploadBytes)})`;
-      selectedModeEl.className = 'pill pill-warn';
+      selectedModeEl.className = 'meta-tag';
       showError(
         formErrorEl,
         `File exceeds maximum upload limit of ${formatBytes(config.maxUploadBytes)}.`,
       );
     } else if (file.size > config.multipartThresholdBytes) {
       const parts = Math.ceil(file.size / config.partSizeBytes);
-      selectedModeEl.textContent = `Multipart upload · ${parts} parts (${formatBytes(config.partSizeBytes)} each)`;
-      selectedModeEl.className = 'pill';
+      selectedModeEl.textContent = `Multipart · ${parts} parts`;
+      selectedModeEl.className = 'meta-tag';
     } else {
-      selectedModeEl.textContent = 'Direct single-PUT upload';
-      selectedModeEl.className = 'pill';
+      selectedModeEl.textContent = 'Direct upload';
+      selectedModeEl.className = 'meta-tag';
     }
   }
 
@@ -329,9 +329,9 @@ copyCliBtnEl?.addEventListener('click', async () => {
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    copyCliBtnEl.textContent = 'Copied!';
+    copyCliBtnEl.textContent = 'Copied';
     setTimeout(() => {
-      copyCliBtnEl.textContent = 'Copy Commands';
+      copyCliBtnEl.textContent = 'Copy';
     }, 1800);
   } catch {
     copyCliBtnEl.textContent = 'Copy failed';
