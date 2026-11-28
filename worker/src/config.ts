@@ -25,7 +25,7 @@ export const ALLOWED_UPLOAD_EXTENSIONS = [
 
 export const CANONICAL_CONSENT_TEXT =
   'I confirm that I have the right to share these files and have scrubbed API keys, credentials, and private secrets before uploading. ' +
-  'I grant permission to store, sanitize, filter, and use this submission to build private training datasets for post-training Inkling 2 Mini and future kernel/inference coding-agent model iterations. ' +
+  'I grant permission to store, sanitize, filter, and use this submission to build private training datasets for post-training Inkling 2 Mini and future kernel/inference coding-agent models (whether one unified model or specialized models split by hardware backend or kernel family). ' +
   'I understand that resulting model weights are intended to be released as open-weight models, while my uploaded raw and sanitized datasets will stay private (training-only and never redistributed publicly), and my handle will only be credited publicly if I check the optional credit box. ' +
   'I understand that no automated email receipt is sent—I should save my Submission ID on completion—and I can request deletion of my raw uploaded files at any time from my registered email, after which everything under submissions/<id>/ will be purged from R2 and excluded from future training runs. ' +
   'I also understand that any data already incorporated into a trained model checkpoint cannot be retroactively removed from that checkpoint.';

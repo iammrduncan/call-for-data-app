@@ -82,10 +82,11 @@
         <h1>Call for Data: Inkling 2 Mini</h1>
         <p class="lead">
           We're building a private post-training dataset to train <strong>Inkling 2 Mini</strong>
-          (and future kernel/inference coding-agent model iterations) into a strong
-          <strong>kernel and inference writing agent</strong>—covering iterative CUDA, Triton, HIP,
-          C++, and Rust kernel engineering, profiling loops, memory coalescing, quantization, and
-          inference engine debugging end to end.
+          and future kernel &amp; inference coding-agent models—whether one unified model or
+          specialized models split by hardware or kernel stack—covering iterative kernel
+          engineering, profiling loops, memory coalescing, quantization, and inference engine
+          debugging across <strong>all hardware backends</strong> (NVIDIA CUDA, AMD ROCm/HIP, Intel
+          XPU/SYCL/oneAPI, Apple Metal/MLX, Vulkan, CPU SIMD, and more).
         </p>
         <p class="lead-sub">
           <strong>Release policy:</strong> Resulting trained model weights are intended for
@@ -116,9 +117,11 @@
             calls, compiler and profiler errors, retries, and final fixes.
           </li>
           <li>
-            <strong>Kernel &amp; inference repositories:</strong> CUDA, Triton, CUTLASS, CuTe,
-            FlashAttention variants, FP8/INT4 quantization kernels, vLLM / SGLang / llama.cpp /
-            custom inference engines, benchmarking harnesses, and profiling scripts.
+            <strong>Kernel &amp; inference repositories (any hardware or stack):</strong> CUDA,
+            ROCm / HIP, Intel SYCL / XPU / oneAPI, Metal / MLX, Vulkan / WebGPU, Triton, CUTLASS,
+            CuTe, C++ / Rust / SIMD, FlashAttention variants, FP8/INT4 quantization kernels, vLLM /
+            SGLang / llama.cpp / custom inference engines, benchmarking harnesses, and profiling
+            scripts.
           </li>
         </ul>
       </section>
@@ -297,7 +300,7 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
               name="notes"
               rows="2"
               maxlength="2000"
-              placeholder="Which agent(s) &amp; topics? (e.g., Codex + Claude Code Triton kernels, vLLM profiling)"
+              placeholder="Which agent(s), hardware &amp; topics? (e.g., Codex + Claude Code ROCm/HIP, Intel SYCL, CUDA/Triton kernels, vLLM profiling)"
             ></textarea>
           </div>
 

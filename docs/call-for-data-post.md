@@ -2,7 +2,7 @@
 
 We're putting out a community **Call for Data** to the local AI, GPU kernel, and inference hacking scene!
 
-We're building a private post-training dataset to turn **Inkling 2 Mini** (and future kernel/inference coding-agent model iterations) into a badass **kernel and inference writing agent**—one that actually understands iterative CUDA/Triton/HIP/C++/Rust kernel engineering, profiling loops, memory coalescing, quantization, and inference engine debugging from end to end.
+We're building a private post-training dataset to train **Inkling 2 Mini** and future kernel & inference coding-agent models—whether one unified model or specialized models split by hardware or kernel family—that actually understand iterative kernel engineering, profiling loops, memory coalescing, quantization, and inference engine debugging across **all hardware backends** (NVIDIA CUDA, AMD ROCm/HIP, Intel XPU/SYCL/oneAPI, Apple Metal/MLX, Vulkan, CPU SIMD, and more).
 
 **Release & credit policy:** Resulting trained model weights are intended for **open-weight release**, while your uploaded raw and sanitized datasets stay **strictly private** (training-only, never redistributed publicly). Optional public credit by handle is available via opt-in on the upload form.
 
@@ -13,7 +13,7 @@ We're building a private post-training dataset to turn **Inkling 2 Mini** (and f
 Real agentic coding trajectories are vastly more valuable than static code dumps. Specifically:
 
 - **Coding-agent traces & sessions from ANY agent** (Claude Code, Codex CLI, OpenCode, Cursor, Aider, Gemini CLI, or custom harnesses—including tool calls, compiler/profiler errors, retries, and final fixes)
-- **Kernel & inference repositories** (CUDA, Triton, CUTLASS, CuTe, FlashAttention variants, FP8/INT4 quantization kernels, vLLM / SGLang / llama.cpp / custom inference engines, benchmarking harnesses, and profiling scripts)
+- **Kernel & inference repositories (any hardware or stack):** CUDA, ROCm / HIP, Intel SYCL / XPU / oneAPI, Metal / MLX, Vulkan / WebGPU, Triton, CUTLASS, CuTe, C++ / Rust / SIMD, FlashAttention variants, FP8/INT4 quantization kernels, vLLM / SGLang / llama.cpp / custom inference engines, benchmarking harnesses, and profiling scripts.
 
 Small, focused contributions and multi-GB archives (up to **10 GiB per upload**) are both welcome.
 

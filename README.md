@@ -11,7 +11,7 @@ The collected data will be cleaned, curated, and transformed into post-training 
 
 ## Why This Exists
 
-Post-training a strong kernel and inference engineering agent requires real-world, end-to-end coding agent trajectories: multi-step debugging sessions, CUDA/Triton/C++/Rust kernel iterations, profiling loops, inference engine hacks, and associated repositories.
+Post-training strong kernel and inference engineering agents—whether one unified model or specialized models split by hardware backend or kernel family—requires real-world, end-to-end coding agent trajectories: multi-step debugging sessions, CUDA / ROCm / HIP / Intel XPU / SYCL / Metal / Vulkan / Triton / C++ / Rust / SIMD kernel iterations, profiling loops, inference engine hacks, and associated repositories.
 
 Hosting a public call for data comes with real operational requirements:
 - **Multi-GB uploads** (large archives of traces and repos, up to **10 GiB** per submission; accepted formats: `.tar.gz`, `.tgz`, `.zip`, `.tar`, `.tar.zst`, `.tar.xz`, `.jsonl`)
