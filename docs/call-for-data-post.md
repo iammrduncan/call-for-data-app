@@ -70,9 +70,10 @@ By default, the CLI automatically skips private key files (`id_rsa`, `id_ed25519
 
 ---
 
-## Open Source
+## Open Source & Community
 
-The entire submission portal, Cloudflare Worker, and local secret-scrubbing CLI are open source under the **Apache License 2.0**:
-`https://github.com/iammrduncan/call-for-data-app`
+- **Upload portal:** `https://callfordata.iammrduncan.com`
+- **Questions / Community Discord:** `https://discord.gg/3Qs2uejUf9`
+- **Source code (Apache License 2.0):** `https://github.com/iammrduncan/call-for-data-app`
 
 Thanks to everyone in the local AI community helping push open kernel & inference agents forward!

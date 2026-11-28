@@ -1,8 +1,11 @@
 # Call for Data — Inkling 2 Mini (Kernel & Inference Agent)
 
-A simple, secure submission portal and local packaging CLI for collecting large developer datasets—Claude Code traces, coding-agent sessions, logs, and repositories—from the local AI community into a private Cloudflare R2 bucket.
+A simple, secure submission portal and local packaging CLI for collecting large developer datasets—coding-agent traces (Claude Code, Codex, OpenCode, Cursor, Aider, custom harnesses), sessions, logs, and repositories—from the local AI community into a private Cloudflare R2 bucket.
 
 The collected data will be cleaned, curated, and transformed into post-training datasets to train **Inkling 2 Mini** into a badass **kernel and inference writing agent**.
+
+- **Live Portal:** [https://callfordata.iammrduncan.com](https://callfordata.iammrduncan.com)
+- **Community & Questions (Discord):** [https://discord.gg/3Qs2uejUf9](https://discord.gg/3Qs2uejUf9)
 
 ---
 

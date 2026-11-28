@@ -56,10 +56,17 @@
       <header class="topbar">
         <span class="site-name">callfordata.iammrduncan.com</span>
         <nav class="nav" aria-label="Links">
+          <a href="#what">What we need</a>
           <a href="#prepare">Prepare</a>
-          <a href="#scrub">Scrub</a>
           <a href="#upload-section">Upload</a>
           <a href="#privacy">Privacy</a>
+          <a
+            href="https://discord.gg/3Qs2uejUf9"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Discord
+          </a>
           <a
             href="https://github.com/iammrduncan/call-for-data-app"
             target="_blank"
@@ -73,15 +80,42 @@
       <section class="intro">
         <h1>Call for Data: Inkling 2 Mini</h1>
         <p class="lead">
-          We're collecting coding-agent session traces and GPU kernel or inference repositories from
-          the local AI community to post-train <strong>Inkling 2 Mini</strong> into a stronger
-          kernel and inference engineering agent.
+          We're building a curated post-training dataset to turn <strong>Inkling 2 Mini</strong>
+          into a strong <strong>kernel and inference writing agent</strong>—one that understands
+          iterative CUDA, Triton, HIP, C++, and Rust kernel engineering, profiling loops, memory
+          coalescing, quantization, and inference engine debugging end to end.
         </p>
         <p class="lead-sub">
-          Traces from <strong>any</strong> coding agent are welcome—Claude Code, Codex, OpenCode,
-          Cursor, Aider, Gemini CLI, or custom harnesses—especially CUDA, Triton, CUTLASS, HIP,
-          C++/Rust kernels, profiling loops, and vLLM / SGLang / llama.cpp debugging sessions.
+          Questions or want to coordinate with other contributors?
+          <a
+            href="https://discord.gg/3Qs2uejUf9"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Join our Discord
+          </a>.
         </p>
+      </section>
+
+      <section class="what" id="what" aria-labelledby="what-title">
+        <h2 id="what-title">What data we're looking for</h2>
+        <p class="step-desc">
+          Real agentic coding trajectories are vastly more valuable than static code dumps. Both
+          small focused contributions and multi-GB archives (up to <strong>10 GiB</strong> per
+          upload) are welcome:
+        </p>
+        <ul class="bullet-list">
+          <li>
+            <strong>Coding-agent traces &amp; sessions from any agent:</strong> Claude Code, Codex
+            CLI, OpenCode, Cursor, Aider, Gemini CLI, or custom harnesses—including tool calls,
+            compiler and profiler errors, retries, and final fixes.
+          </li>
+          <li>
+            <strong>Kernel &amp; inference repositories:</strong> CUDA, Triton, CUTLASS, CuTe,
+            FlashAttention variants, FP8/INT4 quantization kernels, vLLM / SGLang / llama.cpp /
+            custom inference engines, benchmarking harnesses, and profiling scripts.
+          </li>
+        </ul>
       </section>
 
       <hr class="divider" />
@@ -121,9 +155,10 @@
           <div class="step-body">
             <h2 id="step2-title">Scrub secrets &amp; pack that folder locally</h2>
             <p class="step-desc">
-              Our zero-dependency Python CLI only scans the exact folder(s) you pass in—never your
-              whole home directory. It redacts API keys, tokens, private keys, and
-              <code>.env</code> secrets without modifying your original files.
+              Coding-agent traces routinely capture API keys, bearer tokens, and
+              <code>.env</code> secrets inside tool outputs. Our zero-dependency Python CLI only
+              scans the exact folder(s) you pass it (never your home directory automatically) and
+              never modifies your original files.
             </p>
           </div>
         </div>
@@ -135,7 +170,7 @@
           </div>
           <pre><code id="cli-commands">git clone https://github.com/iammrduncan/call-for-data-app.git
 
-# 1. Dry-run your staging folder first (writes nothing, prints redaction summary)
+# 1. Dry-run first: prints line numbers &amp; redacted categories (never raw secrets)
 python3 call-for-data-app/cli/cfd_pack.py ./inkling-export --dry-run
 
 # 2. Build the scrubbed archive ready to upload
@@ -143,11 +178,30 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
   --anonymize-home -o inkling-submission.tar.gz</code></pre>
         </div>
 
-        <p class="note">
-          Pass multiple folders if you like, add <code>--exclude-env</code> to drop
-          <code>.env*</code> files entirely, or run <code>--list-agent-dirs</code> to see where
-          local coding agents store logs.
-        </p>
+        <details class="details-box">
+          <summary>Useful CLI flags &amp; what gets skipped or redacted automatically</summary>
+          <div class="details-body">
+            <p><strong>Useful flags:</strong></p>
+            <ul class="bullet-list compact">
+              <li><code>--list-agent-dirs</code> — read-only list of detected local coding-agent trace paths (Claude Code, Codex, OpenCode, Gemini CLI, Antigravity).</li>
+              <li><code>--exclude &lt;glob&gt;</code> — skip extra files or directories (repeatable).</li>
+              <li><code>--exclude-env</code> — drop <code>.env</code> / <code>.env.*</code> files completely instead of redacting values in place.</li>
+              <li><code>--anonymize-home</code> — replace <code>/home/&lt;user&gt;</code> and <code>/Users/&lt;user&gt;</code> with generic paths.</li>
+              <li><code>--report-json &lt;path&gt;</code> — write a structured JSON audit report (no raw secrets).</li>
+              <li><code>--max-size-gb &lt;N&gt;</code> — enforce a compressed archive cap (default <code>10.0</code> GiB).</li>
+            </ul>
+            <p>
+              <strong>Automatic exclusions &amp; redactions:</strong> Skips private keys
+              (<code>id_rsa</code>, <code>id_ed25519</code>, <code>*.pem</code>, <code>*.key</code>,
+              <code>.dev.vars</code>, <code>.netrc</code>, <code>.npmrc</code>), binary model
+              weights (<code>*.safetensors</code>, <code>*.gguf</code>, <code>*.pt</code>), and
+              <code>node_modules</code> / <code>.venv</code> / <code>.git</code>. Redacts Anthropic,
+              OpenAI, GitHub, AWS, GCP, Hugging Face, and Cloudflare keys, JWTs, bearer headers,
+              credential URLs, <code>.env</code> values, and high-entropy tokens while preserving
+              valid <code>.jsonl</code> syntax.
+            </p>
+          </div>
+        </details>
       </section>
 
       <hr class="divider" />
@@ -162,12 +216,13 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
           <span class="step-num">3</span>
           <div class="step-body">
             <div class="step-title-row">
-              <h2>Upload your scrubbed archive</h2>
+              <h2>Upload your scrubbed archive &amp; save your receipt</h2>
               <span id="limit-pill" class="meta-tag">Max 10 GiB</span>
             </div>
             <p class="step-desc">
-              Uploads go straight from your browser to a private Cloudflare R2 bucket via
-              short-lived presigned links. Large files upload automatically in chunks.
+              Uploads stream directly from your browser to our private Cloudflare R2 bucket via
+              1-hour presigned links (single-PUT or resumable multipart). Save your Submission ID
+              receipt at the end.
             </p>
           </div>
         </div>
@@ -227,7 +282,7 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
               name="notes"
               rows="2"
               maxlength="2000"
-              placeholder="Which agent(s) & topics? (e.g., Codex + Claude Code Triton kernels, vLLM profiling)"
+              placeholder="Which agent(s) &amp; topics? (e.g., Codex + Claude Code Triton kernels, vLLM profiling)"
             ></textarea>
           </div>
 
@@ -347,24 +402,34 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
       <hr class="divider" />
 
       <section class="privacy" id="privacy" aria-labelledby="privacy-title">
-        <h2 id="privacy-title">How your data is protected &amp; sanitized</h2>
+        <h2 id="privacy-title">Security, privacy &amp; deletion rights</h2>
         <dl class="facts">
           <div>
-            <dt>Write-only storage</dt>
+            <dt>Private storage, zero exposed keys</dt>
             <dd>
-              Files upload directly to a private Cloudflare R2 bucket (<code>PUT</code>-only CORS,
-              no public access). The Worker has zero download routes and zero
-              <code>BUCKET.get()</code> calls—nobody can use this site to view or download anyone's
-              uploads.
+              Files upload directly to a strictly private Cloudflare R2 bucket under
+              <code>submissions/&lt;id&gt;/</code> via 1-hour presigned <code>PUT</code> links
+              (<code>PUT</code>-only CORS, no public bucket listing). The Worker has zero download
+              routes and zero <code>BUCKET.get()</code> calls—nobody can use this site to view or
+              download anyone else's uploads.
+            </dd>
+          </div>
+          <div>
+            <dt>Bot &amp; abuse protection</dt>
+            <dd>
+              Cloudflare Turnstile, per-IP rate limiting, and server-enforced 10 GiB upload caps
+              keep the portal clean.
             </dd>
           </div>
           <div>
             <dt>Open 3-stage offline sanitizer</dt>
             <dd>
-              Before training, uploads pass through (1) static deterministic secret &amp; PII checks,
-              (2) fast decision triage with <strong>Clef Flash</strong>, and (3) surgical span
-              scrubbing with <strong>Inkling 2 Mini</strong> (fail-closed to quarantine). You can
-              audit the exact rules and prompts in
+              Even after local scrubbing, every uploaded archive runs through our open-source
+              offline sanitizer before training: (1) static deterministic secret &amp; PII checks
+              (API keys, emails, Luhn-verified payment cards, private IPs, internal hostnames, home
+              paths), (2) fast decision triage with <strong>Clef Flash</strong>, and (3) surgical
+              span scrubbing with <strong>Inkling 2 Mini</strong> (fail-closed to quarantine). Audit
+              the exact rules and prompts in
               <a
                 href="https://github.com/iammrduncan/call-for-data-app/tree/main/sanitizer"
                 target="_blank"
@@ -375,27 +440,39 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
             </dd>
           </div>
           <div>
-            <dt>Deletion requests</dt>
+            <dt>Deletion requests &amp; upfront checkpoint caveat</dt>
             <dd>
               Every submission is logged in Cloudflare D1 under its Submission ID. Email
               <a href="mailto:shannon@iammrduncan.com">shannon@iammrduncan.com</a> from your
-              registered address with your Submission ID to purge everything under
-              <code>submissions/&lt;id&gt;/</code> from R2 and exclude it from future training runs.
-              Data already trained into a checkpoint cannot be pulled back.
+              registered address with your Submission ID to permanently purge everything under
+              <code>submissions/&lt;id&gt;/</code> from R2 and exclude it from all future dataset
+              builds. Once data has already been incorporated into a trained model checkpoint, it
+              cannot be retroactively removed from that checkpoint.
             </dd>
           </div>
         </dl>
       </section>
 
       <footer class="footer">
-        <span>Apache 2.0 · </span>
-        <a
-          href="https://github.com/iammrduncan/call-for-data-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          github.com/iammrduncan/call-for-data-app
-        </a>
+        <div class="footer-links">
+          <span>Open source (Apache 2.0)</span>
+          <span>·</span>
+          <a
+            href="https://discord.gg/3Qs2uejUf9"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Join Discord for questions
+          </a>
+          <span>·</span>
+          <a
+            href="https://github.com/iammrduncan/call-for-data-app"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            github.com/iammrduncan/call-for-data-app
+          </a>
+        </div>
       </footer>
     </div>
 

@@ -138,6 +138,56 @@ pre code {
   color: var(--muted);
 }
 
+.what {
+  margin-top: 1.5rem;
+}
+
+.what h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.bullet-list {
+  margin: 0.65rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+.bullet-list li + li {
+  margin-top: 0.4rem;
+}
+
+.bullet-list.compact {
+  font-size: 0.86rem;
+  margin-bottom: 0.65rem;
+}
+
+.details-box {
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 0.6rem 0.9rem;
+  font-size: 0.87rem;
+  color: var(--muted);
+}
+
+.details-box summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.details-body {
+  margin-top: 0.65rem;
+}
+
+.details-body p {
+  margin: 0.4rem 0;
+}
+
 .divider {
   border: none;
   border-top: 1px solid var(--border);
@@ -665,4 +715,11 @@ textarea:focus,
   border-top: 1px solid var(--border);
   font-size: 0.84rem;
   color: var(--muted-2);
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
+  align-items: center;
 }
