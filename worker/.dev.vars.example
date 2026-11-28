@@ -1,0 +1,16 @@
+# Copy to worker/.dev.vars for local development with `wrangler dev`.
+# NEVER commit worker/.dev.vars to git.
+
+ENVIRONMENT=development
+DEV_SKIP_TURNSTILE=true
+
+# Cloudflare R2 S3-compatible API credentials (required to sign presigned URLs)
+R2_ACCOUNT_ID=0123456789abcdef0123456789abcdef
+R2_ACCESS_KEY_ID=replace-with-r2-access-key-id
+R2_SECRET_ACCESS_KEY=replace-with-r2-secret-access-key
+
+# Cloudflare Turnstile secret key (use Cloudflare test key 1x0000000000000000000000000000000AA locally)
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Bearer token protecting /api/admin/* endpoints (generate with `openssl rand -hex 32`)
+ADMIN_API_TOKEN=replace-with-strong-random-admin-token

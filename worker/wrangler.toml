@@ -1,0 +1,33 @@
+name = "call-for-data-app"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "../web/dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+ENVIRONMENT = "production"
+R2_BUCKET_NAME = "call-for-data-raw"
+TURNSTILE_SITE_KEY = "REPLACE_WITH_TURNSTILE_SITE_KEY"
+TURNSTILE_EXPECTED_HOSTNAME = ""
+CONTACT_EMAIL = "data-requests@example.com"
+MAX_UPLOAD_BYTES = "10737418240"
+MULTIPART_THRESHOLD_BYTES = "52428800"
+PART_SIZE_BYTES = "52428800"
+PRESIGN_TTL_SECONDS = "3600"
+MAX_SUBMISSIONS_PER_IP_PER_HOUR = "10"
+CONSENT_VERSION = "2026-11-v1"
+ALLOWED_ORIGIN = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "call-for-data-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "call-for-data-raw"

@@ -1,0 +1,22 @@
+{
+  "deterministic_only": false,
+  "fast_clean_threshold": 0.85,
+  "verify_after_scrub": true,
+  "chunk_chars": 4000,
+  "workers": 4,
+  "max_uncompressed_mb": 20480,
+  "fast_model": {
+    "model": "clef-flash",
+    "endpoint": "http://127.0.0.1:8001/v1",
+    "api_key_env": "SANITIZER_FAST_API_KEY",
+    "timeout_seconds": 30,
+    "max_tokens": 512
+  },
+  "scrub_model": {
+    "model": "inkling-2-mini",
+    "endpoint": "http://127.0.0.1:8002/v1",
+    "api_key_env": "SANITIZER_SCRUB_API_KEY",
+    "timeout_seconds": 60,
+    "max_tokens": 1536
+  }
+}

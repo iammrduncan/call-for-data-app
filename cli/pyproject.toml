@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "call-for-data-cli"
+version = "1.0.0"
+description = "Zero-dependency secret-scrubbing and archive packaging CLI for Inkling 2 Mini Call for Data"
+readme = "../README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+cfd-pack = "cfd_pack:main"
+
+[tool.setuptools]
+py-modules = ["cfd_pack", "scrubber"]

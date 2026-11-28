@@ -1,0 +1,22 @@
+{
+  "name": "call-for-data-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Call for Data submission portal and local secret-scrubbing CLI for Inkling 2 Mini post-training",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "worker",
+    "web"
+  ],
+  "scripts": {
+    "typecheck": "npm --workspace=worker run typecheck && npm --workspace=web run typecheck",
+    "build": "npm --workspace=web run build && npm --workspace=worker run build",
+    "test:worker": "npm --workspace=worker run test",
+    "test:web": "npm --workspace=web run test",
+    "test:cli": "python3 -m unittest discover -s cli/tests -v",
+    "test:sanitizer": "python3 -m unittest discover -s sanitizer/tests -v",
+    "test": "npm run test:worker && npm run test:web && npm run test:cli && npm run test:sanitizer",
+    "dev:web": "npm --workspace=web run dev",
+    "dev:worker": "npm --workspace=worker run dev"
+  }
+}

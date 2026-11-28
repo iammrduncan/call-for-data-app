@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+worker/dist/
+web/dist/
+cli/build/
+cli/dist/
+cli/*.egg-info/
+
+# Cloudflare / Wrangler
+.wrangler/
+worker/.wrangler/
+.dev.vars
+worker/.dev.vars
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Archives & local test outputs
+*.tar.gz
+*.tgz
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/

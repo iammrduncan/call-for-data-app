@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Call for Data — Inkling 2 Mini (Kernel &amp; Inference Agent)</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="container">
+      <header class="hero">
+        <div class="badge">COMMUNITY CALL FOR DATA · APACHE 2.0</div>
+        <h1>Post-Train Inkling 2 Mini into a Kernel &amp; Inference Agent</h1>
+        <p class="subtitle">
+          Donate scrubbed Claude Code traces, coding-agent sessions, and repos to help build a
+          specialized kernel and inference engineering model. Uploads go directly to a private
+          Cloudflare R2 bucket via time-limited presigned URLs—no credentials are ever shared.
+        </p>
+      </header>
+
+      <section class="card cli-banner" aria-labelledby="cli-heading">
+        <div class="card-header">
+          <h2 id="cli-heading">Step 1 — Scrub Secrets &amp; Package Locally First</h2>
+          <span class="pill pill-warn">Strongly Recommended</span>
+        </div>
+        <p>
+          Claude Code traces frequently contain API keys, auth tokens, <code>.env</code> secrets,
+          and private code. Run our zero-dependency Python CLI first to redact secrets and bundle
+          <code>~/.claude/projects</code> into a clean <code>.tar.gz</code> archive before uploading:
+        </p>
+        <pre class="code-block"><code># 1. Inspect what will be included &amp; redacted (writes nothing)
+python3 cli/cfd_pack.py --dry-run
+
+# 2. Build a redacted archive (optionally add extra repos/traces)
+python3 cli/cfd_pack.py --include ~/work/my-cuda-kernels --output traces.tar.gz</code></pre>
+      </section>
+
+      <div id="config-error" class="alert alert-error hidden" role="alert"></div>
+      <div id="dev-banner" class="alert alert-info hidden" role="status">
+        Local development mode active: Turnstile verification is bypassed by Worker config.
+      </div>
+
+      <main id="upload-section" class="card">
+        <div class="card-header">
+          <h2>Step 2 — Submit Your Scrubbed Archive</h2>
+          <span id="limit-pill" class="pill">Max 10 GiB per upload</span>
+        </div>
+
+        <form id="submission-form" novalidate>
+          <fieldset class="checklist-box">
+            <legend>Pre-Upload Secrets Hygiene Checklist (Required)</legend>
+            <label class="checkbox-row">
+              <input type="checkbox" id="check-scrubbed" required />
+              <span>
+                I have scrubbed API keys, tokens, SSH/PEM private keys, and <code>.env</code>
+                secrets (for example using <code>cli/cfd_pack.py --dry-run</code>).
+              </span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="check-reviewed" required />
+              <span>
+                I reviewed the files in this archive and confirmed it does not include confidential
+                employer code or third-party data I do not have permission to share.
+              </span>
+            </label>
+          </fieldset>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="handle">Handle / Display Name <span class="req">*</span></label>
+              <input
+                id="handle"
+                name="handle"
+                type="text"
+                maxlength="80"
+                placeholder="@cuda_wizard or github handle"
+                autocomplete="nickname"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <label for="email">Email Address <span class="req">*</span></label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                maxlength="254"
+                placeholder="you@example.com"
+                autocomplete="email"
+                required
+              />
+              <small class="hint">
+                Used only to verify future deletion requests tied to your Submission ID.
+              </small>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="notes">What's in this archive? (Optional)</label>
+            <textarea
+              id="notes"
+              name="notes"
+              rows="3"
+              maxlength="2000"
+              placeholder="e.g. ~180 Claude Code sessions writing Triton attention kernels, FP8 GEMMs, and vLLM profiling traces"
+            ></textarea>
+          </div>
+
+          <div class="field">
+            <label for="file-input">Archive File <span class="req">*</span></label>
+            <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose or drop archive file">
+              <input id="file-input" type="file" class="sr-only" />
+              <div id="dropzone-empty">
+                <strong>Drop your <code>.tar.gz</code> archive here</strong> or click to browse
+                <p class="hint" id="dropzone-hint">
+                  Large files automatically use resumable multipart uploads straight to R2.
+                </p>
+              </div>
+              <div id="dropzone-selected" class="hidden">
+                <div class="file-meta">
+                  <strong id="selected-filename"></strong>
+                  <span id="selected-filesize" class="mono"></span>
+                </div>
+                <div class="file-submeta">
+                  <span id="selected-mode" class="pill"></span>
+                  <button type="button" id="clear-file-btn" class="btn-link">Change file</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="consent-box">
+            <div class="consent-header">
+              <strong>Data Use &amp; Deletion Consent</strong>
+              <span id="consent-version-badge" class="mono small"></span>
+            </div>
+            <p id="consent-text" class="consent-copy">Loading consent terms…</p>
+            <label class="checkbox-row consent-accept">
+              <input type="checkbox" id="consent-accepted" required />
+              <span>
+                <strong>I have read and agree</strong> to the data use terms and understand that
+                data already incorporated into a trained model checkpoint cannot be retroactively
+                removed.
+              </span>
+            </label>
+          </div>
+
+          <div id="turnstile-wrapper" class="field">
+            <label>Bot Verification (Cloudflare Turnstile)</label>
+            <div id="turnstile-container" class="turnstile-slot"></div>
+          </div>
+
+          <div id="form-error" class="alert alert-error hidden" role="alert"></div>
+
+          <div class="actions">
+            <button type="submit" id="submit-btn" class="btn btn-primary">
+              Start Secure Upload
+            </button>
+          </div>
+        </form>
+      </main>
+
+      <section id="progress-section" class="card hidden" aria-live="polite">
+        <div class="card-header">
+          <h2>Uploading Directly to Private R2 Bucket…</h2>
+          <span id="progress-submission-id" class="mono pill"></span>
+        </div>
+
+        <progress id="progress-bar" class="progress-native" max="100" value="0"></progress>
+
+        <div class="progress-stats">
+          <span id="progress-percent" class="mono strong">0%</span>
+          <span id="progress-bytes" class="mono">0 B / 0 B</span>
+          <span id="progress-speed" class="mono">—</span>
+          <span id="progress-eta" class="mono">ETA —</span>
+        </div>
+
+        <p id="progress-status" class="hint">Initializing upload…</p>
+
+        <div class="actions">
+          <button type="button" id="abort-btn" class="btn btn-danger">
+            Cancel &amp; Abort Upload
+          </button>
+        </div>
+      </section>
+
+      <section id="receipt-section" class="card hidden" aria-live="polite">
+        <div class="card-header">
+          <h2>Upload Complete — Save Your Submission Receipt</h2>
+          <span class="pill pill-success">Completed</span>
+        </div>
+
+        <div class="receipt-id-box">
+          <span class="label">Submission ID</span>
+          <div class="receipt-id-row">
+            <code id="receipt-id" class="receipt-id"></code>
+            <button type="button" id="copy-id-btn" class="btn btn-secondary">Copy ID</button>
+          </div>
+        </div>
+
+        <dl class="receipt-grid" id="receipt-details"></dl>
+
+        <div class="alert alert-info">
+          <strong>Deletion Requests:</strong>
+          <p id="receipt-deletion-instructions"></p>
+        </div>
+
+        <div class="actions">
+          <button type="button" id="download-receipt-btn" class="btn btn-primary">
+            Download Receipt (.json)
+          </button>
+          <button type="button" id="new-upload-btn" class="btn btn-secondary">
+            Submit Another Archive
+          </button>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p>
+          Private Cloudflare R2 storage · Cloudflare D1 consent &amp; deletion ledger ·
+          Licensed under Apache 2.0
+        </p>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
