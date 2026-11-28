@@ -27,7 +27,7 @@ Small, focused contributions and multi-GB archives (up to **10 GiB per upload**)
 We built a **zero-dependency Python 3 CLI** (`cli/cfd_pack.py`) so you can inspect and redact everything locally on your own machine before a single byte leaves it (your original files are never modified):
 
 ```bash
-git clone https://github.com/shadowcodex/call-for-data-app.git
+git clone https://github.com/iammrduncan/call-for-data-app.git
 cd call-for-data-app
 
 # 1. Dry-run first: inspect what files are found and which secret categories get redacted
@@ -75,6 +75,6 @@ By default, the CLI automatically skips private key files (`id_rsa`, `id_ed25519
 ## Open Source
 
 The entire submission portal, Cloudflare Worker, and local secret-scrubbing CLI are open source under the **Apache License 2.0**:
-`https://github.com/shadowcodex/call-for-data-app`
+`https://github.com/iammrduncan/call-for-data-app`
 
 Thanks to everyone in the local AI community helping push open kernel & inference agents forward!
