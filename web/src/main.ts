@@ -72,6 +72,8 @@ const receiptIdEl = el<HTMLElement>('receipt-id');
 const receiptDetailsEl = el<HTMLDListElement>('receipt-details');
 const receiptDeletionEl = el<HTMLParagraphElement>('receipt-deletion-instructions');
 const copyIdBtnEl = el<HTMLButtonElement>('copy-id-btn');
+const copyCliBtnEl = document.getElementById('copy-cli-btn') as HTMLButtonElement | null;
+const cliCommandsEl = document.getElementById('cli-commands');
 const downloadReceiptBtnEl = el<HTMLButtonElement>('download-receipt-btn');
 const newUploadBtnEl = el<HTMLButtonElement>('new-upload-btn');
 
@@ -320,6 +322,20 @@ abortBtnEl.addEventListener('click', () => {
   abortBtnEl.disabled = true;
   progressStatusEl.textContent = 'Cancelling and aborting upload…';
   activeAbortController?.abort();
+});
+
+copyCliBtnEl?.addEventListener('click', async () => {
+  const text = cliCommandsEl?.textContent?.trim();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    copyCliBtnEl.textContent = 'Copied!';
+    setTimeout(() => {
+      copyCliBtnEl.textContent = 'Copy Commands';
+    }, 1800);
+  } catch {
+    copyCliBtnEl.textContent = 'Copy failed';
+  }
 });
 
 copyIdBtnEl.addEventListener('click', async () => {
