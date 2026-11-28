@@ -28,6 +28,7 @@ export interface Env {
   CONTACT_EMAIL?: string;
 
   MAX_UPLOAD_BYTES?: string;
+  MAX_BATCH_FILES?: string;
   MULTIPART_THRESHOLD_BYTES?: string;
   PART_SIZE_BYTES?: string;
   PRESIGN_TTL_SECONDS?: string;
@@ -44,6 +45,7 @@ export interface AppConfig {
   turnstileExpectedHostname: string;
   contactEmail: string;
   maxUploadBytes: number;
+  maxBatchFiles: number;
   multipartThresholdBytes: number;
   partSizeBytes: number;
   presignTtlSeconds: number;

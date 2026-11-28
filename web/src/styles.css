@@ -455,6 +455,82 @@ textarea:focus,
   gap: 0.8rem;
 }
 
+.meta-tag-error {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.file-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.file-queue-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.file-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.file-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.file-queue-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.file-queue-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.file-queue-name {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.file-queue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.file-queue-remove {
+  flex-shrink: 0;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
 /* Consent */
 .consent {
   border: 1px solid var(--border);
@@ -612,6 +688,119 @@ textarea:focus,
   font-size: 0.85rem;
   color: var(--muted);
   margin-bottom: 0.4rem;
+}
+
+.progress-file-list {
+  list-style: none;
+  margin: 0.85rem 0 0;
+  padding: 0.55rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.progress-file-item {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.progress-file-item:last-child {
+  border-bottom: none;
+}
+
+.progress-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.3rem;
+  font-size: 0.84rem;
+}
+
+.progress-file-name {
+  font-family: var(--font-mono);
+  color: var(--text);
+  word-break: break-all;
+}
+
+.progress-mini {
+  height: 6px;
+  margin-bottom: 0;
+}
+
+.status-pill {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.status-pill-ok {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.status-pill-err {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.status-pill-muted {
+  color: var(--muted-2);
+}
+
+.receipt-batch-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0.25rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.receipt-batch-item {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.receipt-batch-item:last-child {
+  border-bottom: none;
+}
+
+.receipt-batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.receipt-batch-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  margin-top: 0.3rem;
+  font-size: 0.82rem;
+}
+
+.receipt-batch-actions {
+  display: flex;
+  gap: 0.9rem;
+  margin-top: 0.35rem;
+}
+
+.receipt-batch-error {
+  margin: 0.35rem 0 0;
+  font-size: 0.84rem;
+  color: var(--danger);
 }
 
 /* Receipt */

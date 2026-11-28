@@ -306,33 +306,34 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
           </div>
 
           <div class="field">
-            <label for="file-input">Archive file <span class="req">*</span></label>
+            <label for="file-input">Archive file(s) <span class="req">*</span></label>
             <div
               id="dropzone"
               class="dropzone"
               tabindex="0"
               role="button"
-              aria-label="Choose or drop archive file"
+              aria-label="Choose or drop one or more archive files"
             >
               <input
                 id="file-input"
                 type="file"
+                multiple
                 accept=".tar.gz,.tgz,.zip,.tar,.tar.zst,.tar.xz,.jsonl,application/gzip,application/x-gzip,application/zip"
                 class="sr-only"
               />
               <div id="dropzone-empty">
-                <span class="drop-title">Drop your <code>.tar.gz</code> archive here or click to choose</span>
-                <span class="hint" id="dropzone-hint">Accepted: .tar.gz, .tgz, .zip, .tar, .tar.zst, .tar.xz, .jsonl · up to 10 GiB</span>
+                <span class="drop-title">Drop one or more <code>.tar.gz</code> archives here or click to choose</span>
+                <span class="hint" id="dropzone-hint">Accepted: .tar.gz, .tgz, .zip, .tar, .tar.zst, .tar.xz, .jsonl · up to 10 GiB per file · up to 10 files per batch</span>
               </div>
               <div id="dropzone-selected" class="hidden">
-                <div class="file-line">
-                  <strong id="selected-filename"></strong>
-                  <span id="selected-filesize" class="mono"></span>
+                <div class="file-queue-head">
+                  <span id="selected-summary" class="mono"></span>
+                  <div class="file-queue-actions">
+                    <button type="button" id="add-more-files-btn" class="btn-text">+ Add files</button>
+                    <button type="button" id="clear-file-btn" class="btn-text">Clear all</button>
+                  </div>
                 </div>
-                <div class="file-sub">
-                  <span id="selected-mode" class="meta-tag"></span>
-                  <button type="button" id="clear-file-btn" class="btn-text">Change file</button>
-                </div>
+                <ul id="selected-file-list" class="file-queue" aria-label="Selected archive files"></ul>
               </div>
             </div>
           </div>
@@ -387,6 +388,8 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
 
         <p id="progress-status" class="hint">Initializing upload…</p>
 
+        <ul id="progress-file-list" class="progress-file-list hidden" aria-label="Per-file upload progress"></ul>
+
         <div class="form-actions">
           <button type="button" id="abort-btn" class="btn btn-danger">Cancel upload</button>
         </div>
@@ -396,23 +399,37 @@ python3 call-for-data-app/cli/cfd_pack.py ./inkling-export \
         <div class="step-head">
           <span class="step-num step-num-done">✓</span>
           <div>
-            <h2>Upload complete — save your receipt now</h2>
+            <h2 id="receipt-heading">Upload complete — save your receipt now</h2>
             <p class="step-desc">
-              <strong>No email receipt is sent automatically.</strong> Copy your Submission ID or
-              download the JSON receipt now in case you ever want your raw data deleted.
+              <strong>No email receipt is sent automatically.</strong> Copy your Submission ID(s) or
+              download the JSON receipt(s) now in case you ever want your raw data deleted.
             </p>
           </div>
         </div>
 
-        <div class="receipt-id-box">
-          <span class="receipt-label">Submission ID</span>
-          <div class="receipt-id-row">
-            <code id="receipt-id" class="receipt-id"></code>
-            <button type="button" id="copy-id-btn" class="btn btn-secondary">Copy ID</button>
+        <div id="receipt-single">
+          <div class="receipt-id-box">
+            <span class="receipt-label">Submission ID</span>
+            <div class="receipt-id-row">
+              <code id="receipt-id" class="receipt-id"></code>
+              <button type="button" id="copy-id-btn" class="btn btn-secondary">Copy ID</button>
+            </div>
           </div>
+
+          <dl class="receipt-list" id="receipt-details"></dl>
         </div>
 
-        <dl class="receipt-list" id="receipt-details"></dl>
+        <div id="receipt-batch" class="hidden">
+          <div class="receipt-id-box">
+            <span class="receipt-label" id="receipt-batch-label">Batch upload summary</span>
+            <div class="receipt-id-row">
+              <strong id="receipt-batch-summary"></strong>
+              <button type="button" id="copy-all-ids-btn" class="btn btn-secondary">Copy all IDs</button>
+            </div>
+          </div>
+
+          <ul id="receipt-batch-list" class="receipt-batch-list" aria-label="Batch submission receipts"></ul>
+        </div>
 
         <div class="notice notice-info">
           <p id="receipt-deletion-instructions"></p>

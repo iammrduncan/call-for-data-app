@@ -15,6 +15,7 @@ import {
 } from './crypto.js';
 import {
   countRecentSubmissionsByIpHash,
+  deletePendingSubmission,
   getSubmissionById,
   insertSubmission,
   markSubmissionAborted,
@@ -37,8 +38,11 @@ import type {
 import {
   computeExpectedPartSize,
   validateCompletedParts,
+  validateCreateBatchInput,
   validateCreateSubmissionInput,
   validatePartNumbersRequest,
+  type ValidatedBatchFile,
+  type ValidatedSubmissionMetadata,
 } from './validation.js';
 
 export interface HandlerOptions {
@@ -305,6 +309,164 @@ function buildReceipt(
   };
 }
 
+interface CreatedSubmissionEntry {
+  submissionId: string;
+  multipartUpload: R2MultipartUpload | null;
+  payload: Record<string, unknown>;
+}
+
+async function createSingleSubmissionEntry(params: {
+  env: Env;
+  config: AppConfig;
+  r2Creds: NonNullable<ReturnType<typeof getR2Credentials>>;
+  now: Date;
+  ipHash: string | null;
+  meta: Omit<ValidatedSubmissionMetadata, 'turnstileToken'>;
+  file: ValidatedBatchFile;
+}): Promise<CreatedSubmissionEntry> {
+  const { env, config, r2Creds, now, ipHash, meta, file } = params;
+  const nowIso = now.toISOString();
+  const expiresAtIso = new Date(
+    now.getTime() + config.presignTtlSeconds * 1000,
+  ).toISOString();
+
+  const submissionId = generateSubmissionId(now);
+  const uploadToken = generateUploadToken();
+  const uploadTokenHash = await sha256Hex(uploadToken);
+
+  const r2Prefix = `submissions/${submissionId}/`;
+  const r2Key = `${r2Prefix}${file.filename}`;
+
+  const useMultipart = file.sizeBytes > config.multipartThresholdBytes;
+
+  if (!useMultipart) {
+    const presigned = await presignPutObject({
+      credentials: r2Creds,
+      key: r2Key,
+      contentLength: file.sizeBytes,
+      expiresInSeconds: config.presignTtlSeconds,
+      now,
+    });
+
+    const row: SubmissionRow = {
+      id: submissionId,
+      handle: meta.handle,
+      email: meta.email,
+      credit_opt_in: meta.creditOptIn ? 1 : 0,
+      consent_version: meta.consentVersion,
+      consent_accepted_at: nowIso,
+      notes: meta.notes,
+      filename: file.filename,
+      declared_size_bytes: file.sizeBytes,
+      uploaded_size_bytes: null,
+      upload_mode: 'single',
+      part_size_bytes: null,
+      total_parts: 1,
+      r2_prefix: r2Prefix,
+      r2_key: r2Key,
+      r2_upload_id: null,
+      r2_etag: null,
+      upload_token_hash: uploadTokenHash,
+      upload_expires_at: expiresAtIso,
+      requester_ip_hash: ipHash,
+      status: 'pending',
+      created_at: nowIso,
+      completed_at: null,
+      deleted_at: null,
+      deletion_reason: null,
+    };
+
+    await insertSubmission(env.DB, row);
+
+    return {
+      submissionId,
+      multipartUpload: null,
+      payload: {
+        submissionId,
+        uploadToken,
+        uploadMode: 'single',
+        r2Prefix,
+        r2Key,
+        expiresAt: presigned.expiresAt,
+        uploadUrl: presigned.url,
+        signedHeaders: presigned.signedHeaders,
+        deletionInstructions: buildDeletionInstructions(
+          submissionId,
+          config.contactEmail,
+        ),
+      },
+    };
+  }
+
+  const partSizeBytes = config.partSizeBytes;
+  const totalParts = Math.ceil(file.sizeBytes / partSizeBytes);
+  const multipartUpload = await env.BUCKET.createMultipartUpload(r2Key, {
+    customMetadata: {
+      submissionId,
+      handle: meta.handle,
+      consentVersion: meta.consentVersion,
+    },
+  });
+
+  const row: SubmissionRow = {
+    id: submissionId,
+    handle: meta.handle,
+    email: meta.email,
+    credit_opt_in: meta.creditOptIn ? 1 : 0,
+    consent_version: meta.consentVersion,
+    consent_accepted_at: nowIso,
+    notes: meta.notes,
+    filename: file.filename,
+    declared_size_bytes: file.sizeBytes,
+    uploaded_size_bytes: null,
+    upload_mode: 'multipart',
+    part_size_bytes: partSizeBytes,
+    total_parts: totalParts,
+    r2_prefix: r2Prefix,
+    r2_key: r2Key,
+    r2_upload_id: multipartUpload.uploadId,
+    r2_etag: null,
+    upload_token_hash: uploadTokenHash,
+    upload_expires_at: expiresAtIso,
+    requester_ip_hash: ipHash,
+    status: 'pending',
+    created_at: nowIso,
+    completed_at: null,
+    deleted_at: null,
+    deletion_reason: null,
+  };
+
+  try {
+    await insertSubmission(env.DB, row);
+  } catch (err) {
+    try {
+      await multipartUpload.abort();
+    } catch {
+      // Best-effort cleanup of R2 multipart session if D1 insert fails.
+    }
+    throw err;
+  }
+
+  return {
+    submissionId,
+    multipartUpload,
+    payload: {
+      submissionId,
+      uploadToken,
+      uploadMode: 'multipart',
+      r2Prefix,
+      r2Key,
+      partSizeBytes,
+      totalParts,
+      expiresAt: expiresAtIso,
+      deletionInstructions: buildDeletionInstructions(
+        submissionId,
+        config.contactEmail,
+      ),
+    },
+  };
+}
+
 export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env> {
   const getNow = options.now ?? (() => new Date());
 
@@ -336,6 +498,7 @@ export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env
             turnstileSiteKey: config.turnstileSiteKey,
             turnstileEnabled: !config.devSkipTurnstile,
             maxUploadBytes: config.maxUploadBytes,
+            maxBatchFiles: config.maxBatchFiles,
             multipartThresholdBytes: config.multipartThresholdBytes,
             partSizeBytes: config.partSizeBytes,
             presignTtlSeconds: config.presignTtlSeconds,
@@ -413,138 +576,151 @@ export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env
             });
           }
 
-          const nowIso = now.toISOString();
-          const expiresAtIso = new Date(
-            now.getTime() + config.presignTtlSeconds * 1000,
-          ).toISOString();
-
-          const submissionId = generateSubmissionId(now);
-          const uploadToken = generateUploadToken();
-          const uploadTokenHash = await sha256Hex(uploadToken);
-
-          const r2Prefix = `submissions/${submissionId}/`;
-          const r2Key = `${r2Prefix}${validated.value.filename}`;
-
-          const useMultipart =
-            validated.value.sizeBytes > config.multipartThresholdBytes;
-
-          if (!useMultipart) {
-            const presigned = await presignPutObject({
-              credentials: r2Creds,
-              key: r2Key,
-              contentLength: validated.value.sizeBytes,
-              expiresInSeconds: config.presignTtlSeconds,
-              now,
-            });
-
-            const row: SubmissionRow = {
-              id: submissionId,
+          const entry = await createSingleSubmissionEntry({
+            env,
+            config,
+            r2Creds,
+            now,
+            ipHash,
+            meta: {
               handle: validated.value.handle,
               email: validated.value.email,
-              credit_opt_in: validated.value.creditOptIn ? 1 : 0,
-              consent_version: validated.value.consentVersion,
-              consent_accepted_at: nowIso,
+              creditOptIn: validated.value.creditOptIn,
               notes: validated.value.notes,
-              filename: validated.value.filename,
-              declared_size_bytes: validated.value.sizeBytes,
-              uploaded_size_bytes: null,
-              upload_mode: 'single',
-              part_size_bytes: null,
-              total_parts: 1,
-              r2_prefix: r2Prefix,
-              r2_key: r2Key,
-              r2_upload_id: null,
-              r2_etag: null,
-              upload_token_hash: uploadTokenHash,
-              upload_expires_at: expiresAtIso,
-              requester_ip_hash: ipHash,
-              status: 'pending',
-              created_at: nowIso,
-              completed_at: null,
-              deleted_at: null,
-              deletion_reason: null,
-            };
-
-            await insertSubmission(env.DB, row);
-
-            return jsonResponse(request, config, 201, {
-              submissionId,
-              uploadToken,
-              uploadMode: 'single',
-              r2Prefix,
-              r2Key,
-              expiresAt: presigned.expiresAt,
-              uploadUrl: presigned.url,
-              signedHeaders: presigned.signedHeaders,
-              deletionInstructions: buildDeletionInstructions(
-                submissionId,
-                config.contactEmail,
-              ),
-            });
-          }
-
-          const partSizeBytes = config.partSizeBytes;
-          const totalParts = Math.ceil(validated.value.sizeBytes / partSizeBytes);
-          const multipartUpload = await env.BUCKET.createMultipartUpload(r2Key, {
-            customMetadata: {
-              submissionId,
-              handle: validated.value.handle,
               consentVersion: validated.value.consentVersion,
+            },
+            file: {
+              filename: validated.value.filename,
+              sizeBytes: validated.value.sizeBytes,
             },
           });
 
-          const row: SubmissionRow = {
-            id: submissionId,
-            handle: validated.value.handle,
-            email: validated.value.email,
-            credit_opt_in: validated.value.creditOptIn ? 1 : 0,
-            consent_version: validated.value.consentVersion,
-            consent_accepted_at: nowIso,
-            notes: validated.value.notes,
-            filename: validated.value.filename,
-            declared_size_bytes: validated.value.sizeBytes,
-            uploaded_size_bytes: null,
-            upload_mode: 'multipart',
-            part_size_bytes: partSizeBytes,
-            total_parts: totalParts,
-            r2_prefix: r2Prefix,
-            r2_key: r2Key,
-            r2_upload_id: multipartUpload.uploadId,
-            r2_etag: null,
-            upload_token_hash: uploadTokenHash,
-            upload_expires_at: expiresAtIso,
-            requester_ip_hash: ipHash,
-            status: 'pending',
-            created_at: nowIso,
-            completed_at: null,
-            deleted_at: null,
-            deletion_reason: null,
-          };
+          return jsonResponse(request, config, 201, entry.payload);
+        }
 
+        if (pathname === '/api/submissions/batch' && request.method === 'POST') {
+          const parsed = await parseJsonBody(request, MAX_STANDARD_JSON_BYTES);
+          if (!parsed.ok) {
+            return jsonResponse(request, config, parsed.status, {
+              error: parsed.error,
+            });
+          }
+
+          const validated = validateCreateBatchInput(parsed.data, config);
+          if (!validated.ok) {
+            return jsonResponse(request, config, validated.status, {
+              error: validated.error,
+            });
+          }
+
+          const now = getNow();
+          const remoteIp =
+            request.headers.get('cf-connecting-ip') ||
+            request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+            null;
+          const ipHash = await hashRequesterIp(remoteIp, env);
+
+          // Fair per-IP hourly rate limit across the entire batch BEFORE consuming Turnstile.
+          if (ipHash) {
+            const windowStartIso = new Date(
+              now.getTime() - RATE_LIMIT_WINDOW_MS,
+            ).toISOString();
+            const recentCount = await countRecentSubmissionsByIpHash(
+              env.DB,
+              ipHash,
+              windowStartIso,
+            );
+            if (
+              recentCount + validated.value.files.length >
+              config.maxSubmissionsPerIpPerHour
+            ) {
+              const remaining = Math.max(
+                0,
+                config.maxSubmissionsPerIpPerHour - recentCount,
+              );
+              return jsonResponse(
+                request,
+                config,
+                429,
+                {
+                  error:
+                    remaining > 0
+                      ? `Rate limit exceeded. This batch of ${validated.value.files.length} files exceeds your remaining hourly quota (${remaining} of ${config.maxSubmissionsPerIpPerHour} uploads remaining this hour).`
+                      : 'Rate limit exceeded. Too many submissions from this network in the last hour. Please try again later.',
+                },
+                { 'retry-after': '3600' },
+              );
+            }
+          }
+
+          // Enforce Cloudflare Turnstile ONCE for the whole batch.
+          const turnstile = await verifyTurnstileToken({
+            env,
+            config,
+            token: validated.value.turnstileToken,
+            remoteIp,
+            fetchImpl: options.fetchImpl,
+          });
+          if (!turnstile.ok) {
+            return jsonResponse(request, config, turnstile.status ?? 403, {
+              error: turnstile.error ?? 'Turnstile verification failed.',
+              errorCodes: turnstile.errorCodes,
+            });
+          }
+
+          const r2Creds = getR2Credentials(env, config.r2BucketName);
+          if (!r2Creds) {
+            return jsonResponse(request, config, 503, {
+              error: 'R2 signing credentials are not configured on the server.',
+            });
+          }
+
+          const createdEntries: CreatedSubmissionEntry[] = [];
           try {
-            await insertSubmission(env.DB, row);
+            for (const fileSpec of validated.value.files) {
+              const entry = await createSingleSubmissionEntry({
+                env,
+                config,
+                r2Creds,
+                now,
+                ipHash,
+                meta: {
+                  handle: validated.value.handle,
+                  email: validated.value.email,
+                  creditOptIn: validated.value.creditOptIn,
+                  notes: validated.value.notes,
+                  consentVersion: validated.value.consentVersion,
+                },
+                file: fileSpec,
+              });
+              createdEntries.push(entry);
+            }
           } catch (err) {
-            try {
-              await multipartUpload.abort();
-            } catch {
-              // Best-effort cleanup of R2 multipart session if D1 insert fails.
+            // Roll back any already-created R2 multipart uploads and D1 pending rows.
+            for (const entry of createdEntries) {
+              if (entry.multipartUpload) {
+                try {
+                  await entry.multipartUpload.abort();
+                } catch {
+                  // Best-effort cleanup of R2 multipart session.
+                }
+              }
+              try {
+                await deletePendingSubmission(env.DB, entry.submissionId);
+              } catch {
+                try {
+                  await markSubmissionAborted(env.DB, entry.submissionId);
+                } catch {
+                  // Best-effort cleanup of D1 row.
+                }
+              }
             }
             throw err;
           }
 
           return jsonResponse(request, config, 201, {
-            submissionId,
-            uploadToken,
-            uploadMode: 'multipart',
-            r2Prefix,
-            r2Key,
-            partSizeBytes,
-            totalParts,
-            expiresAt: expiresAtIso,
-            deletionInstructions: buildDeletionInstructions(
-              submissionId,
-              config.contactEmail,
-            ),
+            consentVersion: validated.value.consentVersion,
+            submissions: createdEntries.map((e) => e.payload),
           });
         }
 

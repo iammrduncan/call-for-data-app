@@ -1,6 +1,8 @@
 import type { AppConfig, Env } from './types.js';
 
 export const DEFAULT_MAX_UPLOAD_BYTES = 10 * 1024 * 1024 * 1024; // 10 GiB
+export const DEFAULT_MAX_BATCH_FILES = 10;
+export const MAX_BATCH_FILES_CAP = 50;
 export const DEFAULT_MULTIPART_THRESHOLD_BYTES = 50 * 1024 * 1024; // 50 MiB
 export const DEFAULT_PART_SIZE_BYTES = 50 * 1024 * 1024; // 50 MiB
 export const MIN_PART_SIZE_BYTES = 5 * 1024 * 1024; // 5 MiB (S3/R2 minimum)
@@ -67,6 +69,12 @@ export function loadConfig(env: Env): AppConfig {
     1024,
     100 * 1024 * 1024 * 1024,
   );
+  const maxBatchFiles = parsePositiveInt(
+    env.MAX_BATCH_FILES,
+    DEFAULT_MAX_BATCH_FILES,
+    1,
+    MAX_BATCH_FILES_CAP,
+  );
   const partSizeBytes = parsePositiveInt(
     env.PART_SIZE_BYTES,
     DEFAULT_PART_SIZE_BYTES,
@@ -102,6 +110,7 @@ export function loadConfig(env: Env): AppConfig {
       .toLowerCase(),
     contactEmail: (env.CONTACT_EMAIL || 'data-requests@example.com').trim(),
     maxUploadBytes,
+    maxBatchFiles,
     multipartThresholdBytes,
     partSizeBytes,
     presignTtlSeconds,

@@ -158,6 +158,19 @@ export async function markSubmissionAborted(
     .run();
 }
 
+export async function deletePendingSubmission(
+  db: D1Database,
+  id: string,
+): Promise<void> {
+  await db
+    .prepare(
+      `DELETE FROM submissions
+       WHERE id = ? AND status = 'pending'`,
+    )
+    .bind(id)
+    .run();
+}
+
 export async function markSubmissionDeleted(
   db: D1Database,
   id: string,

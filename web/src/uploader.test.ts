@@ -5,12 +5,17 @@ import {
   type Receipt,
 } from './api.js';
 import {
+  buildBatchReceiptsDownload,
   buildReceiptDownload,
   formatBytes,
   formatDuration,
+  mergeQueuedFiles,
   UploadAbortedError,
   UploadHttpError,
+  uploadBatchSubmissions,
   uploadSubmission,
+  validateBatchSubmissionForm,
+  validateFileSelection,
   validateSubmissionForm,
   type PutBlobFn,
   type SubmissionFormState,
@@ -380,5 +385,226 @@ describe('web uploader end-to-end API wiring', () => {
     ).rejects.toThrow(UploadAbortedError);
 
     expect(abortCalled).toBe(true);
+  });
+
+  it('merges queued files additively with deduplication, validates batches, and builds batch receipt bundles', () => {
+    const f1 = { name: 'pack01.tar.gz', size: 100, lastModified: 1000 };
+    const f2 = { name: 'pack02.tar.gz', size: 200, lastModified: 2000 };
+    const f1Dup = { name: 'pack01.tar.gz', size: 100, lastModified: 1000 };
+    const f1Newer = { name: 'pack01.tar.gz', size: 100, lastModified: 3000 };
+
+    const first = mergeQueuedFiles([], [f1, f2]);
+    expect(first.addedCount).toBe(2);
+    expect(first.skippedDuplicates).toBe(0);
+
+    const second = mergeQueuedFiles(first.files, [f1Dup, f1Newer]);
+    expect(second.addedCount).toBe(1);
+    expect(second.skippedDuplicates).toBe(1);
+    expect(second.files).toHaveLength(3);
+
+    expect(validateFileSelection([], TEST_CONFIG)).toMatch(/at least one/i);
+    expect(
+      validateFileSelection(
+        Array.from({ length: 11 }, (_, i) => ({ name: `p${i}.tar.gz`, size: 10 })),
+        TEST_CONFIG,
+      ),
+    ).toMatch(/at most 10 files/i);
+    expect(
+      validateBatchSubmissionForm(
+        validForm(),
+        [
+          { name: 'ok.tar.gz', size: 100 },
+          { name: 'bad.bin', size: 100 },
+        ],
+        TEST_CONFIG,
+      ),
+    ).toMatch(/bad\.bin: Unsupported file type/i);
+    expect(
+      validateBatchSubmissionForm(validForm(), [f1, f2], TEST_CONFIG),
+    ).toBeNull();
+
+    const bundle = buildBatchReceiptsDownload(
+      [
+        {
+          submissionId: 'sub_1',
+          handle: 'dev',
+          email: 'dev@example.com',
+          filename: 'pack01.tar.gz',
+          declaredSizeBytes: 100,
+          uploadedSizeBytes: 100,
+          uploadMode: 'single',
+          status: 'completed',
+          r2Prefix: 'submissions/sub_1/',
+          consentVersion: '2026-11-v2',
+          consentAcceptedAt: '2026-11-28T10:00:00Z',
+          createdAt: '2026-11-28T10:00:00Z',
+          completedAt: '2026-11-28T10:00:01Z',
+          deletionInstructions: 'n/a',
+        },
+      ],
+      new Date('2026-11-28T18:30:00.000Z'),
+    );
+    expect(bundle.filename).toBe('receipts-batch-20261128T183000Z.json');
+    const parsed = JSON.parse(bundle.content) as { count: number; receipts: Receipt[] };
+    expect(parsed.count).toBe(1);
+    expect(parsed.receipts[0]!.submissionId).toBe('sub_1');
+  });
+
+  it('routes 1-file uploadBatchSubmissions to /api/submissions and 2+ files to /api/submissions/batch, continuing past single-file failure', async () => {
+    const calls: string[] = [];
+    const makeReceipt = (id: string, filename: string, size: number): Receipt => ({
+      submissionId: id,
+      handle: 'triton_dev',
+      email: 'triton@example.com',
+      filename,
+      declaredSizeBytes: size,
+      uploadedSizeBytes: size,
+      uploadMode: 'single',
+      status: 'completed',
+      r2Prefix: `submissions/${id}/`,
+      consentVersion: '2026-11-v1',
+      consentAcceptedAt: '2026-11-28T10:00:00Z',
+      createdAt: '2026-11-28T10:00:00Z',
+      completedAt: '2026-11-28T10:00:05Z',
+      deletionInstructions: `Delete ${id}`,
+    });
+
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+
+      if (url === '/api/submissions' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            submissionId: 'sub_only_1',
+            uploadToken: 'tok_only',
+            uploadMode: 'single',
+            r2Prefix: 'submissions/sub_only_1/',
+            r2Key: 'submissions/sub_only_1/one.tar.gz',
+            expiresAt: '2026-11-28T11:00:00Z',
+            uploadUrl: 'https://r2.example/one',
+            signedHeaders: ['content-length', 'host'],
+            deletionInstructions: 'Delete sub_only_1',
+          }),
+          { status: 201 },
+        );
+      }
+      if (url === '/api/submissions/batch' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            consentVersion: '2026-11-v1',
+            submissions: [
+              {
+                submissionId: 'sub_b1',
+                uploadToken: 'tok_b1',
+                uploadMode: 'single',
+                r2Prefix: 'submissions/sub_b1/',
+                r2Key: 'submissions/sub_b1/f1.tar.gz',
+                expiresAt: '2026-11-28T11:00:00Z',
+                uploadUrl: 'https://r2.example/b1',
+                signedHeaders: ['content-length', 'host'],
+                deletionInstructions: 'Delete sub_b1',
+              },
+              {
+                submissionId: 'sub_b2',
+                uploadToken: 'tok_b2',
+                uploadMode: 'single',
+                r2Prefix: 'submissions/sub_b2/',
+                r2Key: 'submissions/sub_b2/f2.tar.gz',
+                expiresAt: '2026-11-28T11:00:00Z',
+                uploadUrl: 'https://r2.example/b2-fail',
+                signedHeaders: ['content-length', 'host'],
+                deletionInstructions: 'Delete sub_b2',
+              },
+              {
+                submissionId: 'sub_b3',
+                uploadToken: 'tok_b3',
+                uploadMode: 'single',
+                r2Prefix: 'submissions/sub_b3/',
+                r2Key: 'submissions/sub_b3/f3.tar.gz',
+                expiresAt: '2026-11-28T11:00:00Z',
+                uploadUrl: 'https://r2.example/b3',
+                signedHeaders: ['content-length', 'host'],
+                deletionInstructions: 'Delete sub_b3',
+              },
+            ],
+          }),
+          { status: 201 },
+        );
+      }
+      const completeMatch = /^\/api\/submissions\/([^/]+)\/complete$/.exec(url);
+      if (completeMatch) {
+        const id = completeMatch[1]!;
+        return new Response(
+          JSON.stringify({ receipt: makeReceipt(id, `${id}.tar.gz`, 40) }),
+          { status: 200 },
+        );
+      }
+      const receiptMatch = /^\/api\/submissions\/([^/]+)\/receipt$/.exec(url);
+      if (receiptMatch) {
+        const id = receiptMatch[1]!;
+        return new Response(
+          JSON.stringify({ receipt: makeReceipt(id, `${id}.tar.gz`, 40) }),
+          { status: 200 },
+        );
+      }
+      const abortMatch = /^\/api\/submissions\/([^/]+)\/abort$/.exec(url);
+      if (abortMatch) {
+        return new Response(
+          JSON.stringify({ aborted: true, submissionId: abortMatch[1], status: 'aborted' }),
+          { status: 200 },
+        );
+      }
+      throw new Error(`Unexpected call: ${url}`);
+    };
+
+    const api = new CallForDataApiClient({ fetchImpl });
+
+    // 1 file -> uses POST /api/submissions (backwards compatible)
+    const singleRes = await uploadBatchSubmissions({
+      api,
+      config: TEST_CONFIG,
+      form: validForm(),
+      files: [makeFakeFile('one.tar.gz', 40)],
+      putBlobImpl: async ({ blob, onProgress }) => {
+        onProgress(blob.size);
+        return { etag: '"e1"' };
+      },
+      sleepImpl: async () => {},
+    });
+    expect(singleRes.receipts).toHaveLength(1);
+    expect(calls[0]).toBe('POST /api/submissions');
+
+    // 3 files -> uses POST /api/submissions/batch, aborts failed #2, continues #3!
+    calls.length = 0;
+    const batchRes = await uploadBatchSubmissions({
+      api,
+      config: TEST_CONFIG,
+      form: validForm(),
+      files: [
+        makeFakeFile('f1.tar.gz', 40),
+        makeFakeFile('f2.tar.gz', 40),
+        makeFakeFile('f3.tar.gz', 40),
+      ],
+      putBlobImpl: async ({ url, blob, onProgress }) => {
+        if (url.endsWith('/b2-fail')) {
+          throw new UploadHttpError('Forbidden', 403);
+        }
+        onProgress(blob.size);
+        return { etag: '"ok"' };
+      },
+      sleepImpl: async () => {},
+    });
+
+    expect(calls[0]).toBe('POST /api/submissions/batch');
+    expect(calls).toContain('POST /api/submissions/sub_b2/abort');
+    expect(batchRes.aborted).toBe(false);
+    expect(batchRes.failedCount).toBe(1);
+    expect(batchRes.receipts.map((r) => r.submissionId)).toEqual(['sub_b1', 'sub_b3']);
+    expect(batchRes.items.map((it) => it.status)).toEqual([
+      'completed',
+      'failed',
+      'completed',
+    ]);
   });
 });

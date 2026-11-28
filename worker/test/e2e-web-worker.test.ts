@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CallForDataApiClient } from '../../web/src/api.js';
 import {
   UploadAbortedError,
+  uploadBatchSubmissions,
   uploadSubmission,
   type PutBlobFn,
 } from '../../web/src/uploader.js';
@@ -52,10 +53,12 @@ describe('End-to-end web uploader <-> Worker API <-> SQLite D1 <-> R2 integratio
       CONSENT_VERSION: DEFAULT_CONSENT_VERSION,
     };
 
+    let turnstileCount = 0;
     const handler = createHandler({
       fetchImpl: async (input) => {
         const url = typeof input === 'string' ? input : input.toString();
         if (url === TURNSTILE_VERIFY_URL) {
+          turnstileCount += 1;
           return new Response(JSON.stringify({ success: true }), {
             status: 200,
             headers: { 'content-type': 'application/json' },
@@ -109,7 +112,14 @@ describe('End-to-end web uploader <-> Worker API <-> SQLite D1 <-> R2 integratio
       return { etag: '"r2-e2e-single"' };
     };
 
-    return { db, bucket, env, workerFetch, putBlobImpl };
+    return {
+      db,
+      bucket,
+      env,
+      workerFetch,
+      putBlobImpl,
+      getTurnstileCount: () => turnstileCount,
+    };
   }
 
   it('runs full single-PUT upload from web uploader through Worker + D1 + R2 and then admin deletion', async () => {
@@ -238,5 +248,104 @@ describe('End-to-end web uploader <-> Worker API <-> SQLite D1 <-> R2 integratio
     expect(listData.submissions).toHaveLength(1);
     expect(listData.submissions[0]!.handle).toBe('e2e_abort_dev');
     expect(listData.submissions[0]!.status).toBe('aborted');
+  });
+
+  it('uploads a 3-file mixed single+multipart batch end-to-end with Turnstile verified once', async () => {
+    const { bucket, workerFetch, putBlobImpl, getTurnstileCount } = buildFullStack();
+    const api = new CallForDataApiClient({ fetchImpl: workerFetch });
+    const config = await api.getConfig();
+    expect(config.maxBatchFiles).toBe(10);
+
+    const mpSize = 5 * 1024 * 1024 + 42_000;
+    const result = await uploadBatchSubmissions({
+      api,
+      config,
+      form: {
+        handle: 'e2e_batch_dev',
+        email: 'batch-e2e@example.com',
+        creditOptIn: true,
+        notes: 'Multi-pack upload',
+        secretsScrubbedChecked: true,
+        filesReviewedChecked: true,
+        consentAccepted: true,
+        turnstileToken: 'turnstile-batch-ok',
+      },
+      files: [
+        makeFakeFile('pack01.tar.gz', 32 * 1024),
+        makeFakeFile('pack02.tar.gz', mpSize),
+        makeFakeFile('pack03.jsonl', 8 * 1024),
+      ],
+      putBlobImpl,
+      sleepImpl: async () => {},
+      concurrency: 2,
+    });
+
+    expect(getTurnstileCount()).toBe(1);
+    expect(result.aborted).toBe(false);
+    expect(result.failedCount).toBe(0);
+    expect(result.receipts).toHaveLength(3);
+    expect(result.receipts.map((r) => r.uploadMode)).toEqual([
+      'single',
+      'multipart',
+      'single',
+    ]);
+    expect(bucket.objects.size).toBe(3);
+    expect(
+      bucket.objects.get(`${result.receipts[1]!.r2Prefix}pack02.tar.gz`)?.size,
+    ).toBe(mpSize);
+  });
+
+  it('cancelling mid-batch preserves completed receipts and aborts active + remaining queued files in D1 + R2', async () => {
+    const { bucket, env, workerFetch, putBlobImpl } = buildFullStack();
+    const api = new CallForDataApiClient({ fetchImpl: workerFetch });
+    const config = await api.getConfig();
+    const controller = new AbortController();
+
+    let putCalls = 0;
+    const cancelOnSecondFile: PutBlobFn = async (params) => {
+      putCalls += 1;
+      if (putCalls === 1) {
+        return putBlobImpl(params);
+      }
+      controller.abort();
+      throw new UploadAbortedError();
+    };
+
+    const result = await uploadBatchSubmissions({
+      api,
+      config,
+      form: {
+        handle: 'e2e_batch_abort',
+        email: 'batch-abort@example.com',
+        notes: '',
+        secretsScrubbedChecked: true,
+        filesReviewedChecked: true,
+        consentAccepted: true,
+        turnstileToken: 'turnstile-ok',
+      },
+      files: [
+        makeFakeFile('pack01.tar.gz', 16 * 1024),
+        makeFakeFile('pack02.tar.gz', 6 * 1024 * 1024),
+        makeFakeFile('pack03.tar.gz', 6 * 1024 * 1024),
+      ],
+      signal: controller.signal,
+      putBlobImpl: cancelOnSecondFile,
+      sleepImpl: async () => {},
+    });
+
+    expect(result.aborted).toBe(true);
+    expect(result.receipts).toHaveLength(1);
+    expect(result.items.map((it) => it.status)).toEqual([
+      'completed',
+      'aborted',
+      'aborted',
+    ]);
+    expect(bucket.objects.size).toBe(1);
+
+    const abortedRes = await workerFetch('/api/admin/submissions?status=aborted', {
+      headers: { authorization: `Bearer ${env.ADMIN_API_TOKEN}` },
+    });
+    const abortedData = (await abortedRes.json()) as { count: number };
+    expect(abortedData.count).toBe(2);
   });
 });

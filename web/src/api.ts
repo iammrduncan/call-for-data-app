@@ -2,6 +2,7 @@ export interface PortalConfig {
   turnstileSiteKey: string;
   turnstileEnabled: boolean;
   maxUploadBytes: number;
+  maxBatchFiles?: number;
   multipartThresholdBytes: number;
   partSizeBytes: number;
   presignTtlSeconds: number;
@@ -22,6 +23,28 @@ export interface CreateSubmissionRequest {
   consentVersion: string;
   secretsScrubbedConfirmed: boolean;
   turnstileToken: string;
+}
+
+export interface CreateBatchFileInput {
+  filename: string;
+  sizeBytes: number;
+}
+
+export interface CreateBatchSubmissionsRequest {
+  handle: string;
+  email: string;
+  creditOptIn?: boolean;
+  notes?: string;
+  files: CreateBatchFileInput[];
+  consentAccepted: boolean;
+  consentVersion: string;
+  secretsScrubbedConfirmed: boolean;
+  turnstileToken: string;
+}
+
+export interface CreateBatchSubmissionsResponse {
+  consentVersion: string;
+  submissions: CreateSubmissionResponse[];
 }
 
 export interface CreateSingleSubmissionResponse {
@@ -137,6 +160,19 @@ export class CallForDataApiClient {
       signal,
     });
     return parseResponse<CreateSubmissionResponse>(res);
+  }
+
+  async createBatchSubmissions(
+    payload: CreateBatchSubmissionsRequest,
+    signal?: AbortSignal,
+  ): Promise<CreateBatchSubmissionsResponse> {
+    const res = await this.fetchImpl(`${this.baseUrl}/api/submissions/batch`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    return parseResponse<CreateBatchSubmissionsResponse>(res);
   }
 
   async requestPartUrls(

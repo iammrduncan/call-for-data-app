@@ -3,15 +3,27 @@ import type { AppConfig, CompletedPartInput } from './types.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export interface ValidatedCreateSubmission {
+export interface ValidatedSubmissionMetadata {
   handle: string;
   email: string;
   creditOptIn: boolean;
   notes: string | null;
-  filename: string;
-  sizeBytes: number;
   consentVersion: string;
   turnstileToken: string;
+}
+
+export interface ValidatedBatchFile {
+  filename: string;
+  sizeBytes: number;
+}
+
+export interface ValidatedCreateSubmission extends ValidatedSubmissionMetadata {
+  filename: string;
+  sizeBytes: number;
+}
+
+export interface ValidatedCreateBatch extends ValidatedSubmissionMetadata {
+  files: ValidatedBatchFile[];
 }
 
 export function isAllowedUploadFilename(
@@ -43,16 +55,10 @@ export function sanitizeFilename(raw: string): string | null {
   return cleaned.slice(0, 180);
 }
 
-export function validateCreateSubmissionInput(
-  body: unknown,
+function validateSubmissionMetadata(
+  input: Record<string, unknown>,
   config: AppConfig,
-): ValidationResult<ValidatedCreateSubmission> {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return { ok: false, status: 400, error: 'Request body must be a JSON object.' };
-  }
-
-  const input = body as Record<string, unknown>;
-
+): ValidationResult<ValidatedSubmissionMetadata> {
   const handle = typeof input.handle === 'string' ? input.handle.trim() : '';
   if (!handle || handle.length > 80) {
     return {
@@ -119,57 +125,7 @@ export function validateCreateSubmissionInput(
     notes = trimmedNotes || null;
   }
 
-  if (typeof input.filename !== 'string') {
-    return { ok: false, status: 400, error: 'filename is required.' };
-  }
-  const filename = sanitizeFilename(input.filename);
-  if (!filename) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'filename is invalid after sanitization.',
-    };
-  }
-  if (!isAllowedUploadFilename(filename, config.allowedExtensions)) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Unsupported file type. Allowed archive/trace formats: ${config.allowedExtensions.join(', ')} (.tar.gz recommended).`,
-    };
-  }
-
   const creditOptIn = input.creditOptIn === true;
-
-  const sizeBytes = input.sizeBytes;
-  if (
-    typeof sizeBytes !== 'number' ||
-    !Number.isSafeInteger(sizeBytes) ||
-    sizeBytes <= 0
-  ) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'sizeBytes must be a positive integer.',
-    };
-  }
-
-  if (sizeBytes > config.maxUploadBytes) {
-    return {
-      ok: false,
-      status: 413,
-      error: `Upload size (${sizeBytes} bytes) exceeds the maximum allowed limit of ${config.maxUploadBytes} bytes.`,
-    };
-  }
-
-  const totalPartsIfMultipart = Math.ceil(sizeBytes / config.partSizeBytes);
-  if (totalPartsIfMultipart > MAX_MULTIPART_PARTS) {
-    return {
-      ok: false,
-      status: 413,
-      error: `Upload requires ${totalPartsIfMultipart} parts, exceeding the S3/R2 limit of ${MAX_MULTIPART_PARTS} parts.`,
-    };
-  }
-
   const turnstileToken =
     typeof input.turnstileToken === 'string' ? input.turnstileToken : '';
 
@@ -180,10 +136,151 @@ export function validateCreateSubmissionInput(
       email,
       creditOptIn,
       notes,
-      filename,
-      sizeBytes,
       consentVersion,
       turnstileToken,
+    },
+  };
+}
+
+function validateFileSpec(
+  input: Record<string, unknown>,
+  config: AppConfig,
+  labelPrefix = '',
+): ValidationResult<ValidatedBatchFile> {
+  if (typeof input.filename !== 'string') {
+    return { ok: false, status: 400, error: `${labelPrefix}filename is required.` };
+  }
+  const filename = sanitizeFilename(input.filename);
+  if (!filename) {
+    return {
+      ok: false,
+      status: 400,
+      error: `${labelPrefix}filename is invalid after sanitization.`,
+    };
+  }
+  if (!isAllowedUploadFilename(filename, config.allowedExtensions)) {
+    return {
+      ok: false,
+      status: 400,
+      error: `${labelPrefix}Unsupported file type. Allowed archive/trace formats: ${config.allowedExtensions.join(', ')} (.tar.gz recommended).`,
+    };
+  }
+
+  const sizeBytes = input.sizeBytes;
+  if (
+    typeof sizeBytes !== 'number' ||
+    !Number.isSafeInteger(sizeBytes) ||
+    sizeBytes <= 0
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error: `${labelPrefix}sizeBytes must be a positive integer.`,
+    };
+  }
+
+  if (sizeBytes > config.maxUploadBytes) {
+    return {
+      ok: false,
+      status: 413,
+      error: `${labelPrefix}Upload size (${sizeBytes} bytes) exceeds the maximum allowed limit of ${config.maxUploadBytes} bytes.`,
+    };
+  }
+
+  const totalPartsIfMultipart = Math.ceil(sizeBytes / config.partSizeBytes);
+  if (totalPartsIfMultipart > MAX_MULTIPART_PARTS) {
+    return {
+      ok: false,
+      status: 413,
+      error: `${labelPrefix}Upload requires ${totalPartsIfMultipart} parts, exceeding the S3/R2 limit of ${MAX_MULTIPART_PARTS} parts.`,
+    };
+  }
+
+  return {
+    ok: true,
+    value: {
+      filename,
+      sizeBytes,
+    },
+  };
+}
+
+export function validateCreateSubmissionInput(
+  body: unknown,
+  config: AppConfig,
+): ValidationResult<ValidatedCreateSubmission> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, status: 400, error: 'Request body must be a JSON object.' };
+  }
+
+  const input = body as Record<string, unknown>;
+  const meta = validateSubmissionMetadata(input, config);
+  if (!meta.ok) return meta;
+
+  const file = validateFileSpec(input, config);
+  if (!file.ok) return file;
+
+  return {
+    ok: true,
+    value: {
+      ...meta.value,
+      ...file.value,
+    },
+  };
+}
+
+export function validateCreateBatchInput(
+  body: unknown,
+  config: AppConfig,
+): ValidationResult<ValidatedCreateBatch> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, status: 400, error: 'Request body must be a JSON object.' };
+  }
+
+  const input = body as Record<string, unknown>;
+  const meta = validateSubmissionMetadata(input, config);
+  if (!meta.ok) return meta;
+
+  if (!Array.isArray(input.files) || input.files.length === 0) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'files must be a non-empty array of archive files.',
+    };
+  }
+
+  if (input.files.length > config.maxBatchFiles) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Too many files in one batch (maximum ${config.maxBatchFiles} files per submission).`,
+    };
+  }
+
+  const validatedFiles: ValidatedBatchFile[] = [];
+  for (let i = 0; i < input.files.length; i += 1) {
+    const item = input.files[i];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return {
+        ok: false,
+        status: 400,
+        error: `File #${i + 1}: each entry in files must be an object with filename and sizeBytes.`,
+      };
+    }
+    const res = validateFileSpec(
+      item as Record<string, unknown>,
+      config,
+      `File #${i + 1}: `,
+    );
+    if (!res.ok) return res;
+    validatedFiles.push(res.value);
+  }
+
+  return {
+    ok: true,
+    value: {
+      ...meta.value,
+      files: validatedFiles,
     },
   };
 }

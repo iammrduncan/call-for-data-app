@@ -862,4 +862,281 @@ describe('Call for Data Worker API', () => {
       expect(repeatData.deletedObjectsCount).toBe(0);
     });
   });
+
+  describe('POST /api/submissions/batch (multi-file upload)', () => {
+    it('exposes maxBatchFiles=10 in GET /api/config and initializes mixed single+multipart batch with Turnstile called ONCE', async () => {
+      const h = createHarness();
+      const cfgRes = await h.request('/api/config');
+      expect(cfgRes.status).toBe(200);
+      const cfg = (await cfgRes.json()) as { maxBatchFiles: number };
+      expect(cfg.maxBatchFiles).toBe(10);
+
+      const batchRes = await h.request('/api/submissions/batch', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cf-connecting-ip': '198.51.100.20',
+        },
+        body: JSON.stringify({
+          handle: 'batch_dev',
+          email: 'batch@example.com',
+          creditOptIn: true,
+          notes: '4-pack CUDA & Triton traces',
+          consentAccepted: true,
+          consentVersion: DEFAULT_CONSENT_VERSION,
+          secretsScrubbedConfirmed: true,
+          turnstileToken: 'batch-turnstile-tok',
+          files: [
+            { filename: 'pack01-small.tar.gz', sizeBytes: 1024 * 64 },
+            { filename: 'pack02-large.tar.gz', sizeBytes: 110 * 1024 * 1024 },
+            { filename: 'pack03-trace.jsonl', sizeBytes: 4096 },
+          ],
+        }),
+      });
+
+      expect(batchRes.status).toBe(201);
+      expect(h.turnstileCalls).toHaveLength(1);
+
+      const data = (await batchRes.json()) as {
+        consentVersion: string;
+        submissions: Array<{
+          submissionId: string;
+          uploadToken: string;
+          uploadMode: 'single' | 'multipart';
+          r2Prefix: string;
+          r2Key: string;
+          uploadUrl?: string;
+          totalParts?: number;
+        }>;
+      };
+      expect(data.consentVersion).toBe(DEFAULT_CONSENT_VERSION);
+      expect(data.submissions).toHaveLength(3);
+      expect(new Set(data.submissions.map((s) => s.submissionId)).size).toBe(3);
+      expect(new Set(data.submissions.map((s) => s.uploadToken)).size).toBe(3);
+
+      expect(data.submissions[0]!.uploadMode).toBe('single');
+      expect(data.submissions[0]!.uploadUrl).toContain('X-Amz-Signature=');
+      expect(data.submissions[0]!.r2Key).toMatch(/^submissions\/sub_.*\/pack01-small\.tar\.gz$/);
+
+      expect(data.submissions[1]!.uploadMode).toBe('multipart');
+      expect(data.submissions[1]!.totalParts).toBe(3);
+      expect(data.submissions[1]!.r2Key).toMatch(/^submissions\/sub_.*\/pack02-large\.tar\.gz$/);
+
+      expect(data.submissions[2]!.uploadMode).toBe('single');
+      expect(data.submissions[2]!.r2Key).toMatch(/^submissions\/sub_.*\/pack03-trace\.jsonl$/);
+
+      // Complete file #1 via standard single-file endpoint to verify full compatibility.
+      const s0 = data.submissions[0]!;
+      h.bucket.putTestObject(s0.r2Key, 1024 * 64, '"batch-s0-etag"');
+      const completeRes = await h.request(`/api/submissions/${s0.submissionId}/complete`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${s0.uploadToken}`,
+        },
+        body: JSON.stringify({}),
+      });
+      expect(completeRes.status).toBe(200);
+    });
+
+    it('validates all batch files up front BEFORE calling Turnstile or creating R2/D1 entries', async () => {
+      const h = createHarness();
+      const base = {
+        handle: 'val_dev',
+        email: 'val@example.com',
+        consentAccepted: true,
+        consentVersion: DEFAULT_CONSENT_VERSION,
+        turnstileToken: 'tok-valid',
+      };
+
+      // Empty files array -> 400
+      const emptyRes = await h.request('/api/submissions/batch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...base, files: [] }),
+      });
+      expect(emptyRes.status).toBe(400);
+
+      // > 10 files -> 400
+      const tooManyFiles = Array.from({ length: 11 }, (_, i) => ({
+        filename: `p${i}.tar.gz`,
+        sizeBytes: 1024,
+      }));
+      const tooManyRes = await h.request('/api/submissions/batch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...base, files: tooManyFiles }),
+      });
+      expect(tooManyRes.status).toBe(400);
+
+      // 2nd file has disallowed extension -> 400
+      const badExtRes = await h.request('/api/submissions/batch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...base,
+          files: [
+            { filename: 'good.tar.gz', sizeBytes: 1024 },
+            { filename: 'malware.exe', sizeBytes: 1024 },
+          ],
+        }),
+      });
+      expect(badExtRes.status).toBe(400);
+      expect(((await badExtRes.json()) as { error: string }).error).toContain('File #2');
+
+      // 2nd file exceeds MAX_UPLOAD_BYTES -> 413
+      const tooBigRes = await h.request('/api/submissions/batch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...base,
+          files: [
+            { filename: 'good.tar.gz', sizeBytes: 1024 },
+            { filename: 'huge.tar.gz', sizeBytes: DEFAULT_MAX_UPLOAD_BYTES + 1 },
+          ],
+        }),
+      });
+      expect(tooBigRes.status).toBe(413);
+      expect(((await tooBigRes.json()) as { error: string }).error).toContain('File #2');
+
+      // Turnstile was NEVER consumed and zero D1/R2 records were created!
+      expect(h.turnstileCalls).toHaveLength(0);
+      expect(h.bucket.multiparts.size).toBe(0);
+      const listRes = await h.request('/api/admin/submissions', {
+        headers: { authorization: `Bearer ${h.env.ADMIN_API_TOKEN}` },
+      });
+      expect(((await listRes.json()) as { count: number }).count).toBe(0);
+    });
+
+    it('enforces fair per-IP rate limit across the entire batch (recentCount + files.length <= limit) before Turnstile', async () => {
+      const h = createHarness({ MAX_SUBMISSIONS_PER_IP_PER_HOUR: '4' });
+      const headers = {
+        'content-type': 'application/json',
+        'cf-connecting-ip': '203.0.113.55',
+      };
+
+      // 1 single file -> 1 of 4 used
+      const first = await h.request('/api/submissions', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          handle: 'quota_dev',
+          email: 'quota@example.com',
+          filename: 'one.tar.gz',
+          sizeBytes: 1024,
+          consentAccepted: true,
+          consentVersion: DEFAULT_CONSENT_VERSION,
+          turnstileToken: 'tok-1',
+        }),
+      });
+      expect(first.status).toBe(201);
+      expect(h.turnstileCalls).toHaveLength(1);
+
+      // Batch of 4 files (1 + 4 = 5 > 4) -> 429 BEFORE Turnstile
+      const overQuota = await h.request('/api/submissions/batch', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          handle: 'quota_dev',
+          email: 'quota@example.com',
+          consentAccepted: true,
+          consentVersion: DEFAULT_CONSENT_VERSION,
+          turnstileToken: 'tok-2',
+          files: [
+            { filename: 'a.tar.gz', sizeBytes: 1024 },
+            { filename: 'b.tar.gz', sizeBytes: 1024 },
+            { filename: 'c.tar.gz', sizeBytes: 1024 },
+            { filename: 'd.tar.gz', sizeBytes: 1024 },
+          ],
+        }),
+      });
+      expect(overQuota.status).toBe(429);
+      expect(overQuota.headers.get('retry-after')).toBe('3600');
+      expect(((await overQuota.json()) as { error: string }).error).toContain(
+        '3 of 4 uploads remaining',
+      );
+      expect(h.turnstileCalls).toHaveLength(1); // Turnstile NOT burned on 429!
+
+      // Batch of 3 files (1 + 3 = 4 <= 4) -> 201
+      const fits = await h.request('/api/submissions/batch', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          handle: 'quota_dev',
+          email: 'quota@example.com',
+          consentAccepted: true,
+          consentVersion: DEFAULT_CONSENT_VERSION,
+          turnstileToken: 'tok-3',
+          files: [
+            { filename: 'a.tar.gz', sizeBytes: 1024 },
+            { filename: 'b.tar.gz', sizeBytes: 1024 },
+            { filename: 'c.tar.gz', sizeBytes: 1024 },
+          ],
+        }),
+      });
+      expect(fits.status).toBe(201);
+      expect(h.turnstileCalls).toHaveLength(2);
+
+      // Any further submission -> 429
+      const afterFull = await h.request('/api/submissions', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          handle: 'quota_dev',
+          email: 'quota@example.com',
+          filename: 'fifth.tar.gz',
+          sizeBytes: 1024,
+          consentAccepted: true,
+          consentVersion: DEFAULT_CONSENT_VERSION,
+          turnstileToken: 'tok-4',
+        }),
+      });
+      expect(afterFull.status).toBe(429);
+    });
+
+    it('rolls back already-initialized R2 multipart uploads and D1 pending rows if creation fails partway through batch', async () => {
+      const h = createHarness();
+      const origCreateMp = h.bucket.createMultipartUpload.bind(h.bucket);
+      let mpCallCount = 0;
+      h.bucket.createMultipartUpload = async (key, options) => {
+        mpCallCount += 1;
+        if (mpCallCount === 2) {
+          throw new Error('Simulated R2 outage on file #3');
+        }
+        return origCreateMp(key, options);
+      };
+
+      const res = await h.request('/api/submissions/batch', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cf-connecting-ip': '198.51.100.88',
+        },
+        body: JSON.stringify({
+          handle: 'rollback_dev',
+          email: 'rollback@example.com',
+          consentAccepted: true,
+          consentVersion: DEFAULT_CONSENT_VERSION,
+          turnstileToken: 'tok-ok',
+          files: [
+            { filename: 'mp1.tar.gz', sizeBytes: 80 * 1024 * 1024 }, // multipart #1 succeeds
+            { filename: 'single2.tar.gz', sizeBytes: 2048 }, // single #2 succeeds
+            { filename: 'mp3.tar.gz', sizeBytes: 80 * 1024 * 1024 }, // multipart #2 fails!
+          ],
+        }),
+      });
+
+      expect(res.status).toBe(500);
+      // File #1's multipart upload in R2 must have been aborted!
+      expect(h.bucket.multiparts.size).toBe(1);
+      const [mp1] = [...h.bucket.multiparts.values()];
+      expect(mp1!.aborted).toBe(true);
+
+      // Zero leaked pending rows in D1 (neither mp1 nor single2)!
+      const listRes = await h.request('/api/admin/submissions', {
+        headers: { authorization: `Bearer ${h.env.ADMIN_API_TOKEN}` },
+      });
+      expect(((await listRes.json()) as { count: number }).count).toBe(0);
+    });
+  });
 });
