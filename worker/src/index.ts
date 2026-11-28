@@ -858,17 +858,9 @@ export function createHandler(options: HandlerOptions = {}): ExportedHandler<Env
         }
 
         if (env.ASSETS) {
-          let assetRequest = request;
-          if (pathname === '/privacy' || pathname === '/privacy/') {
-            const rewritten = new URL(request.url);
-            rewritten.pathname = '/privacy.html';
-            assetRequest = new Request(rewritten.toString(), request);
-          } else if (pathname === '/terms' || pathname === '/terms/') {
-            const rewritten = new URL(request.url);
-            rewritten.pathname = '/terms.html';
-            assetRequest = new Request(rewritten.toString(), request);
-          }
-          const assetRes = await env.ASSETS.fetch(assetRequest);
+          // Cloudflare Workers Assets natively resolves clean URLs (/privacy -> privacy.html,
+          // /terms -> terms.html). Rewriting to *.html would trigger Assets' 307 clean-URL redirect.
+          const assetRes = await env.ASSETS.fetch(request);
           return attachAssetSecurityHeaders(assetRes);
         }
 
